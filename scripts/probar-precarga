@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+checkout=${EPISEERR_SRC:-.local/episeerr-src}
+if [ ! -e "$checkout" ]; then
+    mkdir -p .local
+    git clone --quiet --depth 1 --branch v4.1.2 https://github.com/Vansmak/episeerr.git "$checkout"
+fi
+exec uv run experiments/episeerr/probe.py "$checkout"

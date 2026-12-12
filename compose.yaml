@@ -1,0 +1,53 @@
+x-jellyfin-image: &jellyfin-image jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+
+services:
+  preparar-medios:
+    image: *jellyfin-image
+    entrypoint: ["/bin/sh", "/lab/generar-muestra.sh"]
+    volumes:
+      - media:/data
+      - ./scripts/generar-muestra.sh:/lab/generar-muestra.sh:ro
+    network_mode: none
+    restart: "no"
+
+  jellyfin:
+    image: *jellyfin-image
+    depends_on:
+      preparar-medios:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${JELLYFIN_PORT:-18096}:8096"
+    volumes:
+      - ./.local/jellyfin:/config
+      - jellyfin-cache:/cache
+      - type: volume
+        source: media
+        target: /media
+        read_only: true
+        volume:
+          subpath: biblioteca
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8096/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    init: true
+    ports:
+      - "127.0.0.1:${SEERR_PORT:-15055}:5055"
+    volumes:
+      - seerr-config:/app/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5055/api/v1/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  media:
+  jellyfin-cache:
+  seerr-config:
