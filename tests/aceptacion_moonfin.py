@@ -21,36 +21,10 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as BrowserError, sync_playwright
 
+from moonfin_browser import guest_session
+
 
 LOCAL = Path(__file__).resolve().parents[1] / ".local"
-
-
-def authenticate(page, origin, password):
-    page.goto(f"{origin}/Moonfin/Web/")
-    # Flutter construye el árbol accesible al activar este control.
-    page.locator("flt-semantics-placeholder").evaluate("control => control.click()")
-    page.get_by_role("button", name=re.compile(r"^Laboratorio multimedia .*•")).click()
-    page.get_by_role("button", name="Contraseña", exact=True).click()
-    for label, value in (("Nombre de usuario", "ana"), ("Contraseña", password)):
-        # Flutter puede sustituir el input al enfocarlo. Solo se envía el formulario completo.
-        for _ in range(3):
-            page.get_by_role("textbox", name=label, exact=True).click()
-            field = page.locator(f'input[aria-label="{label}"]:focus')
-            field.fill(value)
-            if field.input_value() == value:
-                break
-        else:
-            raise RuntimeError(f"El formulario no registró el campo {label}.")
-        field.press("Tab")
-    with page.expect_response(lambda response: urlsplit(response.url).path == "/Users/AuthenticateByName") as login:
-        page.get_by_role("button", name="Iniciar sesión", exact=True).click()
-    if not login.value.ok:
-        raise RuntimeError(f"Moonfin rechazó el acceso de Ana con HTTP {login.value.status}.")
-    session = login.value.json()
-    user = session["User"]
-    if user["Name"] != "ana" or user["Policy"]["IsAdministrator"]:
-        raise RuntimeError("El formulario no abrió la sesión de invitada de Ana.")
-    return session["AccessToken"]
 
 
 def open_movie(page):
@@ -115,19 +89,13 @@ def main():
         browser = playwright.firefox.launch()
         page = browser.new_page(locale="es-ES", viewport={"width": 1365, "height": 900})
         page.set_default_timeout(30_000)
-        token = authenticate(page, origin, password)
-        try:
+        with guest_session(page, origin, "ana", password):
             print("Ana autenticada como invitada en Moonfin.", flush=True)
             open_movie(page)
             print("Ficha de Laboratorio abierta y subtítulo en español seleccionado.", flush=True)
             play_movie(page)
-        finally:
-            logout = page.request.post(f"{origin}/Sessions/Logout", headers={
-                "Authorization": f'MediaBrowser Token="{token}"',
-            })
-            if not logout.ok:
-                raise RuntimeError(f"Jellyfin rechazó el cierre de sesión con HTTP {logout.status}.")
-            print("Sesión de Ana cerrada.")
+        print("Sesión de Ana cerrada.")
+
 
 
 if __name__ == "__main__":
