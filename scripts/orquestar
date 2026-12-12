@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Abre el chat del proyecto o comprueba su configuración efectiva con Codex."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / ".codex" / "config.toml"
+
+
+def overrides(model, effort):
+    values = {"model": model, "model_reasoning_effort": effort,
+              "agents.default_subagent_model": model,
+              "agents.default_subagent_reasoning_effort": effort}
+    return [arg for key, value in values.items() for arg in ("-c", f"{key}={json.dumps(value)}")]
+
+
+def verify(options, model, effort, native=False):
+    # The server resolves this installation's actual configuration without sending a model prompt.
+    proc = subprocess.Popen(["codex", *options, "--strict-config", "app-server"], cwd=ROOT,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    number = 0
+
+    def call(method, params):
+        nonlocal number
+        number += 1
+        print(json.dumps({"id": number, "method": method, "params": params}), file=proc.stdin, flush=True)
+        for line in proc.stdout:
+            response = json.loads(line)
+            if response.get("id") == number:
+                if "error" in response:
+                    raise RuntimeError(f"Codex rechazó {method}: {response['error']['message']}")
+                return response["result"]
+        raise RuntimeError(f"Codex cerró la conexión durante {method}.")
+
+    try:
+        call("initialize", {"clientInfo": {"name": "multimedia_control", "version": "1.0"},
+                            "capabilities": {"experimentalApi": True}})
+        print('{"method":"initialized"}', file=proc.stdin, flush=True)
+        resolved = call("config/read", {"cwd": str(ROOT), "includeLayers": True})
+        layer = next((x for x in resolved["layers"] if x["name"].get("dotCodexFolder") == str(ROOT / ".codex")), {})
+        if native:
+            active = bool(layer and not layer.get("disabledReason"))
+            config = resolved["config"]
+            native_model, native_effort = config.get("model"), config.get("model_reasoning_effort")
+            print(f"Al abrir esta carpeta sin el lanzador: {native_model} / {native_effort}")
+            if not active:
+                print("Capa del proyecto inactiva. El lanzador pasa los ajustes explícitamente.")
+            elif (native_model, native_effort) != (model, effort):
+                raise RuntimeError("La capa nativa del proyecto resuelve otro modelo o esfuerzo.")
+            return
+        defaults = resolved["config"].get("agents") or {}
+        if (defaults.get("default_subagent_model"), defaults.get("default_subagent_reasoning_effort")) != (model, effort):
+            raise RuntimeError("Los valores efectivos de los subagentes difieren de los acordados.")
+        session = call("thread/start", {"cwd": str(ROOT), "ephemeral": True})
+        if (session["model"], session["reasoningEffort"]) != (model, effort):
+            raise RuntimeError(f"El orquestador resolvió {session['model']} / {session['reasoningEffort']}.")
+        print(f"Orquestador local (sesión efímera): {model} / {effort}")
+        print(f"Valores efectivos para agentes delegados: {model} / {effort}")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--comprobar", action="store_true", help="verificar con el servidor local de Codex")
+    args = parser.parse_args()
+    with CONFIG.open("rb") as f:
+        policy = tomllib.load(f)
+    model, effort = policy["model"], policy["model_reasoning_effort"]
+    defaults = policy["agents"]
+    if (defaults["default_subagent_model"], defaults["default_subagent_reasoning_effort"]) != (model, effort):
+        raise RuntimeError("La configuración de los subagentes difiere de la del orquestador.")
+    for path in sorted((ROOT / ".codex" / "agents").glob("*.toml")):
+        with path.open("rb") as f:
+            role = tomllib.load(f)
+        if (role.get("model"), role.get("model_reasoning_effort")) != (model, effort):
+            raise RuntimeError(f"El perfil {path.name} tiene otro modelo o esfuerzo.")
+    options = overrides(model, effort)
+    if args.comprobar:
+        verify([], model, effort, native=True)
+        verify(options, model, effort)
+    else:
+        os.chdir(ROOT)
+        os.execvp("codex", ["codex", *options, "-m", model])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError) as exc:
+        sys.exit(str(exc))

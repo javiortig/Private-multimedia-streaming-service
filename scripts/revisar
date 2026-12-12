@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Ejecuta un encargo de revisión en Codex y guarda los eventos operativos en JSONL."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("encargo", help="texto del encargo ya acordado")
+    prompt = parser.parse_args().encargo
+    with (ROOT / ".codex/config.toml").open("rb") as f:
+        policy = tomllib.load(f)
+    model = policy["model"]
+    effort = policy["model_reasoning_effort"]
+    directory = ROOT / ".local/trazas"
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    args = ["codex", "exec", "--ephemeral", "--json", "--sandbox", "read-only", "-m", model, "-c",
+            f"model_reasoning_effort={json.dumps(effort)}", "-"]
+    with tempfile.NamedTemporaryFile(mode="w", prefix="revision-", suffix=".jsonl",
+                                     dir=directory, delete=False) as trace:
+        def record(**fields):
+            print(json.dumps({"hora": now(), **fields}, ensure_ascii=False), file=trace, flush=True)
+
+        print(f"Traza local: {trace.name}", flush=True)
+        record(evento="inicio", modelo_solicitado=model, esfuerzo_solicitado=effort)
+        env = dict(os.environ, RUST_LOG="error")
+        with subprocess.Popen(args, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True, env=env) as proc:
+            proc.stdin.write(prompt + "\n")
+            proc.stdin.close()
+            for line in proc.stdout:
+                event = json.loads(line)
+                kind = event.get("type")
+                item = event.get("item") or {}
+                item_type = item.get("type")
+                if kind in ("item.started", "item.updated", "item.completed") and item_type in (
+                        "command_execution", "file_change", "mcp_tool_call", "collab_tool_call",
+                        "web_search", "agent_message"):
+                    fields = {k: item[k] for k in ("id", "status", "exit_code") if k in item}
+                    record(evento=kind, actividad=item_type, **fields)
+                    if kind == "item.completed" and item_type == "agent_message":
+                        print(item.get("text", ""), flush=True)
+                elif kind in ("thread.started", "turn.started", "turn.completed", "turn.failed", "error"):
+                    record(evento=kind)
+                    if kind in ("turn.failed", "error"):
+                        print(event.get("message") or (event.get("error") or {}).get("message") or kind,
+                              file=sys.stderr)
+            result = proc.wait()
+        record(evento="fin", codigo=result)
+        return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())

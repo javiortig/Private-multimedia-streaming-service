@@ -1,0 +1,37 @@
+# Cómo coordinamos el proyecto
+
+El propietario puede reorientar los encargos en el chat. El integrador se ocupa de todas las tareas técnicas y explica qué se quiere demostrar, qué se delega y qué decisión se desprende de la evidencia. Esta versión en Git incorpora la coordinación compartida y sustituye para ese punto a la propuesta inicial en Word.
+
+## Cadencia
+
+| Momento | Conversación | Trabajo de los agentes |
+| --- | --- | --- |
+| Inicio de un hito | El integrador presenta propósito, reparto, texto del encargo y prueba prevista. El propietario puede ajustar prioridades. | Comenzar el trabajo que ya esté dentro del alcance autorizado. |
+| Ejecución | Dar noticias cuando se obtiene evidencia relevante o cambia un supuesto. | Investigar, configurar, probar, corregir y dejar pasos reproducibles en la rama. |
+| Bifurcación | Si las alternativas implican un cambio material para el propietario, explicar opción recomendada, alternativa y consecuencias. Esperar su elección para esa parte. | Completar las tareas independientes y preparar evidencia comparable. |
+| Cierre | Mostrar el recorrido disponible, resultados, límites y propuesta del siguiente encargo. | Revisar el cambio desde un contexto independiente y repetir las pruebas tras integrar. |
+
+Un encargo contiene **objetivo, alcance editable, resultado esperado y entrega**. El revisor recibe el requisito original, la versión y los pasos de ensayo. El integrador conserva la responsabilidad sobre el Compose común. Una propuesta puede revisarse directamente con un comentario sobre su texto antes del siguiente hito.
+
+## Prácticas que hemos adaptado
+
+- El equipo de ingeniería de OpenAI describe cómo orienta a los agentes mediante un archivo breve de entrada y documentación versionada. Aquí `AGENTS.md` enlaza al contrato y al plan, y las decisiones dejan una razón y una prueba. [Experiencia de OpenAI](https://openai.com/index/harness-engineering/) y [ExecPlans](https://developers.openai.com/cookbook/articles/codex_exec_plans).
+- Anthropic describe un coordinador con trabajadores, evidencia del entorno y puntos de consulta humana. Aquí el paralelo se utiliza para recorridos independientes. La decisión que modifica el servicio vuelve al propietario con resultados observados. [Building effective agents](https://www.anthropic.com/research/building-effective-agents).
+- En sus ensayos con agentes de larga duración, Anthropic documenta el valor de probar el recorrido de usuario y dejar resultados para el siguiente agente. En este proyecto se registra por separado una prueba de API, una prueba de navegador y una simulación. [Experimentos de Anthropic](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents).
+
+## Dónde intervenir y cómo reconstruir un cambio
+
+Abre esta carpeta de proyecto en Codex o ejecuta `make orquestar`. Escribe al integrador en el chat principal para cambiar la prioridad, pedir que detenga un encargo o devolver un hallazgo al autor. Despliega la actividad del subagente en escritorio o usa `/subagents` en la CLI. El agente de revisión entrega sus resultados al integrador, que decide si se puede cerrar el hito según la prueba acordada. [Gestión de subagentes](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+
+| Lo que quieres revisar | Dónde mirarlo |
+| --- | --- |
+| Objetivo, encargo, dependencia, estado y decisión pendiente | [Tablero en Git](plan.md) y `make estado` |
+| Qué recibió y qué respondió un agente durante la sesión | Actividad del subagente en Codex. En la CLI, `/subagents` abre su conversación. |
+| Modelo y esfuerzo del chat que estás usando | Selector del compositor. En CLI, `/status`, `/statusline` y `/debug-config` para las capas cargadas. `make modelo` comprueba el arranque desde la carpeta. |
+| Por qué se adoptó una decisión | Justificación escrita en el tablero, alternativas evaluadas, observaciones y comandos que las reproducen. |
+| Cambios exactos y pruebas | `git log --oneline`, `git show <commit>` y los objetivos de prueba del README. |
+| Cronología de una revisión por terminal | `./scripts/revisar 'Encargo de revisión acordado'` y el archivo privado de eventos que indica al comenzar. |
+
+El registro durable contiene decisiones explicadas para el equipo. El razonamiento interno del modelo es privado. Para revisar una decisión, pide al agente sus supuestos, alternativas, evidencia y la prueba que podría invalidarla. Una nueva revisión por terminal ejecuta el modelo en modo de solo lectura y consume cuota. El script filtra la salida de `codex exec --json` y guarda horas UTC, tipos de actividad, códigos de salida y cierre en `.local/trazas/`. La conclusión pública se muestra en la terminal. Incorpora al tablero la conclusión que deba sobrevivir a esa sesión. Las trazas son complementarias al historial de la app y solo cubren ejecuciones de ese script. [Modo no interactivo de Codex](https://learn.chatgpt.com/docs/non-interactive-mode).
+
+Durante el piloto mantenemos Codex y Git para evitar otra cuenta o servicio de seguimiento. Si participan más responsables o necesitamos consultar trabajos entre varios servidores, se podrá trasladar el tablero a un gestor de incidencias conservando los mismos encargos y criterios.
