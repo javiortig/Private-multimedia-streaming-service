@@ -12,6 +12,28 @@ WINDOW_SIZE = 3
 PROGRESS_THRESHOLD = 10
 
 
+def validated_catalog(scenario):
+    episodes = {}
+    positions = set()
+    for episode in scenario["episodes"]:
+        episode_id = episode["id"]
+        position = (episode["series"], episode["season"], episode["number"])
+        if episode_id in episodes:
+            raise ValueError(f"El ID de episodio {episode_id} aparece más de una vez")
+        if position in positions:
+            raise ValueError(f"La posición {position} aparece más de una vez en el catálogo")
+        if type(episode["aired"]) is not bool or type(episode["has_file"]) is not bool:
+            raise ValueError(f"El episodio {episode_id} debe usar booleanos en aired y has_file")
+        episodes[episode_id] = episode
+        positions.add(position)
+
+    for event in scenario["events"]:
+        progress = event["progress"]
+        if type(progress) is not int or not 0 <= progress <= 100:
+            raise ValueError("El progreso debe ser un entero entre 0 y 100")
+    return episodes
+
+
 def create_tables(db):
     db.execute("""
         CREATE TABLE IF NOT EXISTS playback (
@@ -57,7 +79,7 @@ def record_progress(db, events, episodes):
 def next_episode_ids(db, episodes):
     by_series = defaultdict(list)
     positions = {}
-    ordered_catalog = sorted(episodes.values(), key=lambda ep: (ep["season"], ep["number"], ep["id"]))
+    ordered_catalog = sorted(episodes.values(), key=lambda ep: (ep["season"], ep["number"]))
     for episode in ordered_catalog:
         episode_ids = by_series[episode["series"]]
         positions[episode["id"]] = len(episode_ids)
@@ -93,11 +115,11 @@ def order_releases(db, releases, pending, simulated_uncertainties):
     return new_orders
 
 
-def simulate(db, scenario):
+def simulate(db, scenario, episodes):
+    """Combina las ventanas guardadas con el catálogo, las aprobaciones y la cola recibidos."""
     # Una transacción de escritura abarca el cálculo y el registro de las órdenes.
     db.execute("BEGIN IMMEDIATE")
     create_tables(db)
-    episodes = {episode["id"]: episode for episode in scenario["episodes"]}
     record_progress(db, scenario["events"], episodes)
 
     approved = {(row["series"], row["season"]) for row in scenario["approved"]}
@@ -107,6 +129,8 @@ def simulate(db, scenario):
         "UPDATE ordered_episodes SET observed = 1 WHERE episode_id = ? AND observed = 0",
         ((episode_id,) for episode_id in available),
     )
+    # Las órdenes emitidas conservan su reserva, aunque la siguiente instantánea
+    # omita de la cola y la biblioteca episodios observados previamente.
     already_ordered = {
         episode_id for (episode_id,) in db.execute("SELECT episode_id FROM ordered_episodes")
     }
@@ -134,10 +158,11 @@ def main():
     try:
         with args.scenario.open(encoding="utf-8") as source:
             scenario = json.load(source)
+        episodes = validated_catalog(scenario)
         with closing(sqlite3.connect(args.db, timeout=30)) as db:
             db.execute("PRAGMA foreign_keys = ON")
             with db:
-                result = simulate(db, scenario)
+                result = simulate(db, scenario, episodes)
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         parser.exit(1, f"No se pudo completar la simulación ({error}).\n")
 
