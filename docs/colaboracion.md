@@ -35,3 +35,11 @@ Abre esta carpeta de proyecto en Codex o ejecuta `make orquestar`. Escribe al in
 El registro durable contiene decisiones explicadas para el equipo. El razonamiento interno del modelo es privado. Para revisar una decisión, pide al agente sus supuestos, alternativas, evidencia y la prueba que podría invalidarla. Una nueva revisión por terminal ejecuta el modelo en modo de solo lectura y consume cuota. El script filtra la salida de `codex exec --json` y guarda horas UTC, tipos de actividad, códigos de salida y cierre en `.local/trazas/`. La conclusión pública se muestra en la terminal. Incorpora al tablero la conclusión que deba sobrevivir a esa sesión. Las trazas son complementarias al historial de la app y solo cubren ejecuciones de ese script. [Modo no interactivo de Codex](https://learn.chatgpt.com/docs/non-interactive-mode).
 
 Durante el piloto mantenemos Codex y Git para evitar otra cuenta o servicio de seguimiento. Si participan más responsables o necesitamos consultar trabajos entre varios servidores, se podrá trasladar el tablero a un gestor de incidencias conservando los mismos encargos y criterios.
+
+## Ejemplo de encargo revisable
+
+Antes de delegar, el integrador puede proponerte este texto en el chat. El tablero conserva la versión acordada y el destino del resultado.
+
+> **Para el revisor de precarga.** Usa la regla de tres episodios con dos espectadores. Ana está viendo el episodio 2. El 4 ya está disponible y el 5 está en cola. Muestra qué orden recibiría Sonarr. Repite el evento y avanza hasta el final de la temporada aprobada. Entrega los identificadores pedidos, la diferencia respecto al resultado esperado y un comando reproducible. Si la prueba usa un simulador, explica qué paso necesitará una verificación real.
+
+Ante una incidencia, el integrador devuelve al autor el criterio que falló, la evidencia y el alcance de la corrección. Javier interviene cuando la solución cambia la experiencia, el coste, la visibilidad entre usuarios o el mantenimiento que asume el propietario.
