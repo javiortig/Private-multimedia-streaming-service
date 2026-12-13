@@ -30,7 +30,8 @@ def sources() -> list[Path]:
         path for path in paths
         if (ROOT / path).is_file()
         and (path.suffix in {".py", ".sh"}
-             or path.name in {"Makefile", "compose.yaml", "compose.yml"}
+             or path.name == "Makefile"
+             or (path.name.startswith("compose.") and path.suffix in {".yaml", ".yml"})
              or (path.parts[0] == "scripts" and not path.suffix))
     )
 

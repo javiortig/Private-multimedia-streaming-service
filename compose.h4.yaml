@@ -1,0 +1,89 @@
+# Añade el recorrido de adquisición H4 al laboratorio de Jellyfin y Seerr.
+# El lanzador fija un proyecto y estado propios. Los pares, el tracker y la
+# fuente usan una red interna. El volumen media conserva la descarga y la
+# biblioteca para que Radarr pueda importar mediante un enlace duro.
+
+x-qbit-h4: &qbit-h4
+  image: lscr.io/linuxserver/qbittorrent:5.3.1@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
+  environment:
+    PUID: "1000"
+    PGID: "1000"
+    TORRENTING_PORT: "6881"
+  networks: [transferencia-h4]
+  depends_on:
+    fuente-h4:
+      condition: service_healthy
+
+services:
+  preparar-fuente-h4:
+    image: jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /data/torrents /data/biblioteca/peliculas
+        chown 1000:1000 /data/torrents /data/biblioteca/peliculas /fixture
+        /bin/sh /lab/generar.sh
+    depends_on:
+      preparar-medios:
+        condition: service_completed_successfully
+    volumes:
+      - media:/data
+      - fixture-h4:/fixture
+      - ./h4:/lab:ro
+    network_mode: none
+    restart: "no"
+
+  fuente-h4:
+    image: python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    command: ["python3", "-B", "/lab/fuente.py"]
+    read_only: true
+    depends_on:
+      preparar-fuente-h4:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    volumes:
+      - fixture-h4:/fixture:ro
+      - ./h4:/lab:ro
+    networks: [transferencia-h4]
+
+  descarga-h4:
+    <<: *qbit-h4
+    volumes:
+      - descarga-h4:/config
+      - media:/data
+
+  semilla-h4:
+    <<: *qbit-h4
+    volumes:
+      - semilla-h4:/config
+      - fixture-h4:/fixture:ro
+
+  radarr-h4:
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls330@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    depends_on:
+      preparar-fuente-h4:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${H4_RADARR_PORT:-18478}:7878"
+    volumes:
+      - radarr-h4:/config
+      - media:/data
+    networks: [default, transferencia-h4]
+
+networks:
+  transferencia-h4:
+    internal: true
+
+volumes:
+  fixture-h4:
+  descarga-h4:
+  semilla-h4:
+  radarr-h4:

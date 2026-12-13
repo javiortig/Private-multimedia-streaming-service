@@ -1,0 +1,8 @@
+# Aplica una IP alternativa de Servarr solo al Radarr de H4.
+# El lanzador proporciona H4_RADARR_METADATA_IPV4 tras comprobar la vuelta
+# de la API con el certificado TLS válido para api.radarr.video.
+
+services:
+  radarr-h4:
+    extra_hosts:
+      - "api.radarr.video=${H4_RADARR_METADATA_IPV4:?Indica una IP del servicio validada por el lanzador}"

@@ -34,6 +34,8 @@ La aceptación de peticiones en Firefox se ejecuta con `make peticion-web` tras 
 
 El [prototipo de precarga](docs/precarga.md) se puede ejecutar sin servicios de red. `make simular` procesa dos espectadores y la ventana de tres episodios con estado local en SQLite. `make probar-coordinador` comprueba solapamientos, umbral, temporada, edición, reintentos y concurrencia.
 
+`make probar-h4` prueba una petición de invitado, una transferencia BitTorrent de contenido sintético y la importación a Jellyfin. Usa una instancia local separada. Consulta los [criterios, puertos y comandos de H4](docs/adquisicion.md).
+
 ## Dirigir el desarrollo
 
 ```sh

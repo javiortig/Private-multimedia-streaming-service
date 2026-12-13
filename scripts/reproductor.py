@@ -2,8 +2,8 @@
 """Arranque y prueba local de Moonfin con Jellyfin.
 
 La CLI recibe `iniciar` o `probar` y usa la biblioteca estándar de Python.
-Lee las claves de `.local/cuentas.json` y elige el puerto en 127.0.0.1
-mediante `JELLYFIN_PORT`.
+Lee `cuentas.json` en `MULTIMEDIA_LOCAL`, que por defecto es `.local`.
+Elige el puerto en 127.0.0.1 mediante `JELLYFIN_PORT`.
 `iniciar` prepara Moonbase, Jellyfin y las cuentas y bibliotecas de ensayo.
 `probar` comprueba el acceso al MP4 y actualiza el progreso de Ana.
 Cada acción imprime su resultado o termina con un error.
@@ -28,7 +28,7 @@ import uuid
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCAL = ROOT / ".local"
+LOCAL = Path(os.getenv("MULTIMEDIA_LOCAL", ROOT / ".local")).resolve()
 ACCOUNTS = LOCAL / "cuentas.json"
 URL = f"http://127.0.0.1:{int(os.getenv('JELLYFIN_PORT', '18096'))}"
 PLUGIN_URL = "https://github.com/Moonfin-Client/Plugin/releases/download/3.1.1/Moonfin.Server-3.1.1.0.zip"

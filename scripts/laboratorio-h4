@@ -1,0 +1,40 @@
+#!/bin/sh
+# Arranca, inspecciona o detiene el laboratorio aislado del hito H4.
+# Recibe probar, estado o parar. Fija los archivos de Compose y el estado
+# .local/h4. Respeta las variables H4_JELLYFIN_PORT, H4_SEERR_PORT y H4_RADARR_PORT.
+
+set -eu
+cd "$(dirname "$0")/.."
+export COMPOSE_PROJECT_NAME=multimedia-h4
+export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.h4.yaml"
+export MULTIMEDIA_LOCAL="$PWD/.local/h4"
+export JELLYFIN_PORT="${H4_JELLYFIN_PORT:-18496}"
+export SEERR_PORT="${H4_SEERR_PORT:-18455}"
+
+# Prepara el acceso a la API de catálogo. Si el IPv4 habitual falla, busca una
+# IP de Servarr que responda para el nombre de Radarr con TLS válido.
+resolver_metadatos() {
+    metadata='https://api.radarr.video/v1/movie/174695'
+    if curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null "$metadata"; then
+        return
+    fi
+    ips="$(getent ahostsv4 radarrapi.servarr.com | awk '$2 == "STREAM" { print $1 }' | sort -u)"
+    for ip in $ips; do
+        if curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null \
+            --resolve "api.radarr.video:443:$ip" "$metadata"; then
+            export H4_RADARR_METADATA_IPV4="$ip"
+            export COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.h4.metadatos.yaml"
+            printf '%s\n' 'H4 usará una ruta alternativa de Servarr validada con TLS.'
+            return
+        fi
+    done
+    printf '%s\n' 'H4 no pudo consultar los metadatos de Radarr con TLS válido.' >&2
+    return 1
+}
+
+case "${1:-}" in
+    probar) resolver_metadatos; exec python3 -m h4.aceptacion ;;
+    estado) exec docker compose ps --all ;;
+    parar) exec docker compose stop ;;
+    *) printf '%s\n' 'Uso: scripts/laboratorio-h4 {probar|estado|parar}' >&2; exit 2 ;;
+esac

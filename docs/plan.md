@@ -8,7 +8,7 @@
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Luis envió la petición desde Moonfin. Seerr devolvió HTTP 201, la guardó pendiente a su nombre y el ensayo retiró exclusivamente la petición temporal. Ana conservó la suya. `make peticion-web`. |
 | H3 · Ventana de tres episodios | Precarga y aceptación | Simulación implementada y verificada. Integración pendiente. | `make simular` selecciona E3 y el paquete E6–E7, y devuelve cero órdenes al repetir. Ocho casos de aceptación en `make probar-coordinador`. [Resultados y límites](precarga.md). |
-| H4 · Adquisición e importación | Implementación, tras H3 | Pendiente | Ensayar una fuente autorizada desde petición hasta biblioteca. Probar selección de audio y subtítulos, importación atómica, carátulas y espacio libre. |
+| H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | En curso | [Ensayo aislado](adquisicion.md) desde una petición de película hasta la biblioteca. |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
 
 ## Encargos y entregas del 12 de diciembre de 2026

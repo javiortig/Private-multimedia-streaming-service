@@ -2,7 +2,7 @@
 # Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
 # Docker y uv para las de laboratorio y Codex para las tareas de agentes.
 
-.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador comprobar-docs estado parar modelo orquestar
+.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar
 
 iniciar:
 	python3 scripts/reproductor.py iniciar
@@ -31,6 +31,15 @@ simular:
 
 probar-coordinador:
 	python3 -m unittest discover -s tests -p test_coordinador.py -v
+
+probar-h4: comprobar-docs
+	./scripts/laboratorio-h4 probar
+
+estado-h4:
+	./scripts/laboratorio-h4 estado
+
+parar-h4:
+	./scripts/laboratorio-h4 parar
 
 comprobar-docs:
 	python3 scripts/comprobar-docs.py
