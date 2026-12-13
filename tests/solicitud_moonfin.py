@@ -5,8 +5,9 @@
 """Comprueba la solicitud de Luis desde Firefox y su persistencia en Seerr.
 
 Usa las cuentas locales, la película de ensayo de 1917 y la petición previa
-de Ana. Muestra los resultados por consola y retira la nueva petición si
-Seerr confirma que coincide con la creada durante el ensayo.
+de Ana. Comprueba que la respuesta del POST y el registro en Seerr acreditan
+la autoaprobación por Luis. Muestra el resultado por consola y retira la
+petición temporal si el registro coincide con la solicitud enviada.
 
 Prepara el laboratorio con ``make iniciar`` y ``make probar``. Instala Firefox con
 ``uv tool run --from playwright==1.66.0 playwright install firefox``.
@@ -25,8 +26,8 @@ from moonfin_browser import guest_session
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from reproductor import LOCAL, URL, accounts, check, session
 from solicitudes import (
-    PENDING, PROXY, REQUEST_PERMISSION, TEST_MOVIE, TEST_TITLE,
-    admin_seerr, no_download_services, same_identity,
+    GUEST_PERMISSIONS, PENDING, PROXY, TEST_MOVIE, TEST_TITLE,
+    admin_seerr, auto_approved, no_download_services, same_identity,
 )
 
 
@@ -53,14 +54,16 @@ def request_snapshot(seerr):
         skip += take
 
 
-def pending_movie(request, movie_id, user_id):
-    """Indica si la petición de ``user_id`` para ``movie_id`` está pendiente.
-
-    Examina el registro ``request`` de Seerr y exige que sea de película
-    con el indicador de 4K desactivado.
-    """
+def standard_movie_request(request, movie_id, user_id):
+    """Indica si ``request`` es la petición sin 4K de ``user_id`` para ``movie_id``."""
     return (request_for_movie(request, movie_id) and request["requestedBy"]["id"] == user_id
-            and request["status"] == PENDING and not request["is4k"])
+            and not request["is4k"])
+
+
+def ana_request(request, user_id):
+    """Acepta la petición estándar de Ana si es histórica pendiente o autoaprobada."""
+    return (standard_movie_request(request, TEST_MOVIE, user_id)
+            and (request["status"] == PENDING or auto_approved(request, user_id)))
 
 
 def request_for_movie(request, movie_id):
@@ -121,7 +124,7 @@ def open_request_dialog(page, luis, luis_id):
     check(identity.value.ok, "Moonbase no devolvió una identidad de Seerr para Luis.")
     seerr_user = identity.value.json()
     check(seerr_user["id"] == luis_id and same_identity(seerr_user, luis)
-          and seerr_user["permissions"] == REQUEST_PERMISSION,
+          and seerr_user["permissions"] == GUEST_PERMISSIONS,
           "La interfaz no está vinculada a la cuenta de solicitudes de Luis.")
     movie_panel = page.get_by_role("group", name=re.compile(rf"^{re.escape(match)} .*No solicitado"))
     movie_panel.get_by_role("button", name="Solicitar", exact=True).evaluate("control => control.click()")
@@ -131,10 +134,10 @@ def open_request_dialog(page, luis, luis_id):
 
 
 def submit_and_verify(page, submit, seerr, before, ana, luis_id):
-    """Envía la solicitud de Luis, verifica su persistencia y limpia el ensayo.
+    """Envía la solicitud de Luis y verifica su autoaprobación y persistencia.
 
-    Pulsa ``submit`` en ``page`` y verifica con el cliente ``seerr`` que la
-    API guarda la petición de la película, pendiente y a nombre de ``luis_id``.
+    Pulsa ``submit`` en ``page``. Exige que el POST devuelva la petición de
+    la película autoaprobada por ``luis_id`` y que ``seerr`` la haya guardado.
     Compara con ``before``, el listado inicial por ID, y ``ana``, la petición
     previa que debe conservarse.
 
@@ -148,27 +151,30 @@ def submit_and_verify(page, submit, seerr, before, ana, luis_id):
         with watch_proxy(page, "POST", "/request") as submitted:
             submit.evaluate("control => control.click()")
         response = submitted.value
-        check(response.ok, f"Moonbase rechazó la solicitud de la interfaz con HTTP {response.status}.")
+        check(response.status == 201, f"Moonbase devolvió HTTP {response.status} al enviar la solicitud.")
+        sent = response.request.post_data_json
+        check(sent["mediaType"] == "movie" and sent["mediaId"] == LUIS_MOVIE and sent["is4k"] is False,
+              "El botón de Moonfin envió una petición para otro medio.")
         created = response.json()
         request_id = created["id"]
         check(type(request_id) is int and request_id > 0 and request_id not in before,
               "Moonbase no devolvió el identificador de una solicitud nueva.")
-        sent = response.request.post_data_json
-        check(sent["mediaType"] == "movie" and sent["mediaId"] == LUIS_MOVIE and not sent["is4k"],
-              "El botón de Moonfin envió una petición para otro medio.")
+        check(standard_movie_request(created, LUIS_MOVIE, luis_id) and auto_approved(created, luis_id),
+              "El POST de Moonbase no devolvió la solicitud de 1917 autoaprobada por Luis.")
         print(f"«Enviar solicitud» emitió POST {PROXY}/request con mediaId={LUIS_MOVIE} "
-              f"y recibió HTTP {response.status} con la solicitud #{request_id}.", flush=True)
+              f"y recibió HTTP {response.status} con la solicitud #{request_id} autoaprobada por Luis.", flush=True)
         persisted = seerr.json(f"/request/{request_id}")
-        check(persisted["id"] == request_id and pending_movie(persisted, LUIS_MOVIE, luis_id),
-              "Seerr no conservó la nueva solicitud pendiente de Luis.")
-        print(f"Seerr confirmó la solicitud #{request_id} pendiente a nombre de Luis "
+        check(persisted["id"] == request_id and standard_movie_request(persisted, LUIS_MOVIE, luis_id)
+              and auto_approved(persisted, luis_id),
+              "Seerr no conservó la nueva solicitud autoaprobada por Luis.")
+        print(f"Seerr confirmó la solicitud #{request_id} autoaprobada por Luis "
               f"(usuario #{luis_id}).", flush=True)
     finally:
         if type(request_id) is int and request_id > 0 and request_id not in before:
             path = f"/request/{request_id}"
             candidate = seerr.json(path)
             # La ficha de Moonfin ya vinculó este ID de TMDB con el título y el año de ensayo.
-            check(candidate["id"] == request_id and pending_movie(candidate, LUIS_MOVIE, luis_id),
+            check(candidate["id"] == request_id and standard_movie_request(candidate, LUIS_MOVIE, luis_id),
                   f"La solicitud #{request_id} no cumple las condiciones de limpieza.")
             seerr.json(path, "DELETE")
             try:
@@ -186,7 +192,7 @@ def submit_and_verify(page, submit, seerr, before, ana, luis_id):
         check(after == before and seerr.json(f"/request/{ana['id']}") == ana,
               "El listado final de Seerr difiere de los registros iniciales.")
         print(f"Seerr conserva todas las solicitudes previas ({len(before)}), incluida la petición "
-              f"pendiente de Ana #{ana['id']}.", flush=True)
+              f"de Ana #{ana['id']}.", flush=True)
         no_download_services(seerr)
 
 
@@ -213,12 +219,12 @@ def main():
                   "Ana y Luis deben tener cuentas de Seerr distintas vinculadas a Jellyfin.")
 
         before = request_snapshot(seerr)
-        ana_matches = [item["id"] for item in before.values()
-                       if pending_movie(item, TEST_MOVIE, users["ana"]["id"])]
+        ana_id = users["ana"]["id"]
+        ana_matches = [item["id"] for item in before.values() if ana_request(item, ana_id)]
         check(len(ana_matches) == 1, "Falta la solicitud previa de Ana. Ejecuta make probar.")
         ana = seerr.json(f"/request/{ana_matches[0]}")
-        check(ana["id"] == ana_matches[0] and pending_movie(ana, TEST_MOVIE, users["ana"]["id"]),
-              "La petición previa de Ana no está pendiente a su nombre.")
+        check(ana["id"] == ana_matches[0] and ana_request(ana, ana_id),
+              "La petición previa de Ana debe estar pendiente o autoaprobada a su nombre.")
         check(not any(request_for_movie(item, LUIS_MOVIE) for item in before.values()),
               "Ya existe una petición para la película de 1917.")
         print(f"Seerr conserva la petición de Ana #{ana['id']} (TMDB #{TEST_MOVIE}) y la película de "

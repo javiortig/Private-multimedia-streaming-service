@@ -3,10 +3,12 @@
 
 La CLI recibe `iniciar` o `probar`. Lee `.local/cuentas.json` y se conecta
 a Jellyfin y Seerr en 127.0.0.1, en los puertos `JELLYFIN_PORT` y
-`SEERR_PORT`. `iniciar` vincula ambos servicios y configura el acceso de
-los invitados. `probar` consulta el catálogo y comprueba la autoría,
-persistencia y visibilidad de una solicitud pendiente de Ana. Imprime
-las URL o el resultado de la prueba y termina con un error si falla.
+`SEERR_PORT`. `iniciar` vincula ambos servicios y da a los invitados
+permiso para solicitar películas y series estándar con autoaprobación.
+`probar` consulta el catálogo y comprueba la autoría, persistencia y
+visibilidad de la solicitud de Ana. Reutiliza una petición histórica
+pendiente o una aprobada automáticamente. Imprime las URL o el resultado
+de la prueba y termina con un error si falla.
 """
 import argparse
 import fcntl
@@ -30,7 +32,10 @@ PLUGIN_CONFIGURATION = "/Plugins/8c5d0e914f2a4b6d9e3f1a7c8d9e0f2b/Configuration"
 MEDIA_SERVER_JELLYFIN = 2
 MEDIA_SERVER_UNCONFIGURED = 4
 REQUEST_PERMISSION = 32
+AUTO_APPROVE_PERMISSION = 128
+GUEST_PERMISSIONS = REQUEST_PERMISSION | AUTO_APPROVE_PERMISSION
 PENDING = 1
+APPROVED = 2
 TEST_TITLE = "A Trip to the Moon"
 TEST_MOVIE = 775
 
@@ -66,6 +71,12 @@ def same_identity(seerr_user, jellyfin_user):
     """Indica si los IDs de Jellyfin coinciden, ignorando guiones y mayúsculas."""
     user_id = (seerr_user.get("jellyfinUserId") or "").replace("-", "").lower()
     return user_id == jellyfin_user["Id"].replace("-", "").lower()
+
+
+def auto_approved(request, user_id):
+    """Indica si Seerr atribuye la solicitud y su aprobación a `user_id`."""
+    return (request["status"] == APPROVED and request["requestedBy"]["id"] == user_id
+            and (request.get("modifiedBy") or {}).get("id") == user_id)
 
 
 def no_download_services(seerr):
@@ -127,15 +138,16 @@ def start(creds):
     """Configura Seerr y el proxy de Moonbase con las cuentas de Jellyfin.
 
     Usa `creds` para autenticar a `admin` en el laboratorio ya arrancado.
-    Importa los invitados que falten, limita su acceso a solicitudes,
-    sincroniza y habilita Películas y Series y configura Moonbase.
+    Importa los invitados que falten, habilita la autoaprobación de sus
+    nuevas solicitudes estándar y restringe el acceso a cuentas Jellyfin.
+    Sincroniza y habilita Películas y Series y configura Moonbase.
     Reutiliza el vínculo, las cuentas y los ajustes que ya coincidan.
     Lanza RuntimeError si las identidades difieren o faltan las bibliotecas
     esperadas. Imprime las URL locales de Moonfin y Seerr.
     """
     with session("admin", creds["admin"], "solicitudes-admin") as admin:
         seerr, public = admin_seerr(admin, creds["admin"], setup=True)
-        policy = {"defaultPermissions": REQUEST_PERMISSION, "newPlexLogin": False,
+        policy = {"defaultPermissions": GUEST_PERMISSIONS, "newPlexLogin": False,
                   "localLogin": False, "mediaServerLogin": True}
         main = seerr.json("/settings/main")
         if any(main.get(key) != value for key, value in policy.items()):
@@ -148,9 +160,9 @@ def start(creds):
             guest = imported_guest(seerr, user)
             check(same_identity(guest, user) and guest["id"] != 1,
                   f"La cuenta de Seerr de {name} no coincide con Jellyfin.")
-            if guest["permissions"] != REQUEST_PERMISSION:
+            if guest["permissions"] != GUEST_PERMISSIONS:
                 seerr.json(f"/user/{guest['id']}", "PUT", {
-                    "permissions": REQUEST_PERMISSION, "username": guest.get("username") or "",
+                    "permissions": GUEST_PERMISSIONS, "username": guest.get("username") or "",
                 })
 
         libraries = seerr.json("/settings/jellyfin/library/sync", "POST")
@@ -176,7 +188,8 @@ def connect_guest(client, name, password):
 
     Usa la sesión de Jellyfin de `client` y la clave `password` del
     invitado para iniciar sesión a través de Moonbase. Comprueba que el
-    proxy autentica la misma identidad con permiso solo para solicitar.
+    proxy autentica la misma identidad con permisos de solicitud estándar
+    y autoaprobación.
     Lanza RuntimeError si la política, el enlace o la identidad difieren.
     """
     jellyfin_user = client.json("/Users/Me")
@@ -190,18 +203,19 @@ def connect_guest(client, name, password):
     })
     user = client.json(PROXY + "/auth/me")
     check(login["success"] and login["seerrUserId"] == user["id"] and same_identity(user, jellyfin_user)
-          and user["id"] != 1 and user["permissions"] == REQUEST_PERMISSION,
-          f"Moonbase no vinculó a {name} con una cuenta de Seerr limitada a solicitar.")
+          and user["id"] != 1 and user["permissions"] == GUEST_PERMISSIONS,
+          f"Moonbase no vinculó a {name} con los permisos de invitado previstos en Seerr.")
     return user["id"]
 
 
 def test_request(guest, guest_id):
-    """Devuelve el ID de la solicitud de ensayo y si fue creada o reutilizada.
+    """Devuelve la solicitud de ensayo y si fue creada o reutilizada.
 
-    Busca el título fijado mediante la sesión Moonbase de `guest`. Si
-    existe una única solicitud, comprueba que siga pendiente a nombre
-    de `guest_id`. Si falta, la crea en Seerr. Una ficha inesperada, varias
-    solicitudes o un estado o autor distinto causan RuntimeError.
+    Busca el título fijado mediante la sesión Moonbase de `guest`. Acepta
+    una solicitud estándar ya existente de `guest_id` si está pendiente
+    o autoaprobada. Si falta, exige que el POST devuelva la autoaprobación.
+    Una ficha, solicitud o identidad distinta de la esperada causa
+    RuntimeError.
     """
     search = guest.json(f"{PROXY}/search?query={quote(TEST_TITLE)}")
     check(any(item["id"] == TEST_MOVIE and item["mediaType"] == "movie" for item in search["results"]),
@@ -219,9 +233,11 @@ def test_request(guest, guest_id):
             "mediaType": "movie", "mediaId": TEST_MOVIE, "is4k": False,
         })
         action = "creada"
-    check(request["status"] == PENDING and request["requestedBy"]["id"] == guest_id,
-          "La solicitud de ensayo no está pendiente a nombre de la invitada.")
-    return request["id"], action
+    check(request["type"] == "movie" and not request["is4k"] and request["requestedBy"]["id"] == guest_id,
+          "La solicitud de ensayo debe ser una petición estándar de la invitada.")
+    if action == "creada" or request["status"] != PENDING:
+        check(auto_approved(request, guest_id), "Seerr no devolvió la solicitud autoaprobada por Ana.")
+    return request, action
 
 
 def smoke(creds):
@@ -229,7 +245,7 @@ def smoke(creds):
 
     Usa `creds` para verificar el vínculo administrativo y las sesiones
     separadas de Ana y Luis. Comprueba que Radarr y Sonarr estén ausentes,
-    que Seerr conserve la solicitud pendiente de Ana y que el listado y
+    que Seerr conserve la solicitud de Ana y que el listado y
     la consulta directa respeten los permisos de ambos invitados. La
     solicitud queda guardada para repetir el ensayo. Imprime el resultado
     o lanza RuntimeError si falla una comprobación. El recorrido en
@@ -240,6 +256,8 @@ def smoke(creds):
         check(public["initialized"] and public["mediaServerLogin"]
               and not public["newPlexLogin"] and not public["localLogin"],
               "Seerr debe estar inicializado con acceso limitado a cuentas Jellyfin importadas.")
+        check(seerr.json("/settings/main")["defaultPermissions"] == GUEST_PERMISSIONS,
+              "Seerr no tiene los permisos de invitado previstos como valor predeterminado.")
         no_download_services(seerr)
     with session("ana", creds["ana"], "solicitudes-ana") as ana, \
          session("luis", creds["luis"], "solicitudes-luis") as luis:
@@ -247,15 +265,21 @@ def smoke(creds):
         luis_id = connect_guest(luis, "luis", creds["luis"])
         check(ana_id != luis_id, "Ana y Luis comparten la misma cuenta de Seerr.")
         print("OK: Ana y Luis usan sus identidades privadas de Jellyfin mediante el proxy de Moonbase.", flush=True)
-        request_id, action = test_request(ana, ana_id)
+        request, action = test_request(ana, ana_id)
+        request_id = request["id"]
         path = f"/request/{request_id}"
         persisted = seerr.json(path)
-        check(persisted["status"] == PENDING and persisted["requestedBy"]["id"] == ana_id,
-              "Seerr no conservó la solicitud pendiente de Ana.")
+        check(persisted["id"] == request_id and persisted["type"] == "movie"
+              and persisted["media"]["tmdbId"] == TEST_MOVIE and not persisted["is4k"]
+              and persisted["status"] == request["status"] and persisted["requestedBy"]["id"] == ana_id
+              and (request["status"] == PENDING or auto_approved(persisted, ana_id)),
+              "Seerr no conservó la solicitud de Ana con su estado y autoría.")
         check(ana.json(PROXY + path)["id"] == request_id, "Ana no puede consultar su solicitud.")
-        visible = luis.json(PROXY + "/request", filter="pending")
-        check(all(request["requestedBy"]["id"] == luis_id for request in visible["results"]),
-              "El listado de Luis contiene solicitudes de otras personas.")
+        for request_filter, status in (("pending", PENDING), ("approved", APPROVED)):
+            visible = luis.json(PROXY + "/request", filter=request_filter)
+            check(all(item["requestedBy"]["id"] == luis_id and item["status"] == status
+                      for item in visible["results"]),
+                  f"El listado de Luis con filtro {request_filter} contiene solicitudes ajenas o en otro estado.")
         try:
             luis.json(PROXY + path)
         except HTTPError as error:
@@ -263,7 +287,8 @@ def smoke(creds):
         else:
             raise RuntimeError("Luis pudo consultar la solicitud de Ana.")
         no_download_services(seerr)
-    print(f"OK: '{TEST_TITLE}' {action} como solicitud pendiente de Ana (#{request_id}).")
+    state = "pendiente histórica" if request["status"] == PENDING else "aprobada automáticamente"
+    print(f"OK: '{TEST_TITLE}' {action} como solicitud {state} de Ana (#{request_id}).")
 
 
 def main():
