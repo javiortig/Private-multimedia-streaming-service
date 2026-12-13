@@ -42,8 +42,9 @@ El [prototipo de precarga](docs/precarga.md) se puede ejecutar sin servicios de 
 make estado
 make modelo
 make orquestar
+make relevo
 ```
 
-El primer comando muestra el tablero, los últimos cambios en Git y el estado de los servicios. El segundo comprueba una sesión efímera real de Codex y la configuración efectiva de delegación. El tercero abre el chat interactivo del proyecto. En la aplicación de escritorio puedes abrir directamente esta carpeta y desplegar los agentes desde la actividad del chat. [Guía de subagentes de Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+`make estado` muestra el tablero, Git y los servicios. `make modelo` comprueba la configuración efectiva del modelo. `make orquestar` abre el chat interactivo del proyecto. `make relevo` imprime el prompt que debes pegar para retomar la coordinación en el chat siguiente. Cada orquestador actualiza ese texto al cerrar su hito. [Procedimiento de relevo](docs/colaboracion.md#relevo-del-orquestador)
 
 Al modificar código, ejecuta `make comprobar-docs` para detectar cabeceras o docstrings ausentes. `make probar` también ejecuta esta comprobación. El criterio de revisión y las responsabilidades están en la [guía de colaboración](docs/colaboracion.md#documentación-en-cada-cambio).

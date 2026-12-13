@@ -2,7 +2,7 @@
 # Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
 # Docker y uv para las de laboratorio y Codex para las tareas de agentes.
 
-.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar
+.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar relevo
 
 iniciar:
 	python3 scripts/reproductor.py iniciar
@@ -58,3 +58,6 @@ modelo:
 
 orquestar:
 	@./scripts/orquestar
+
+relevo:
+	@python3 scripts/relevo.py

@@ -4,9 +4,9 @@
 
 El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa carpeta en Codex o ejecuta `make orquestar` desde ella. Usa GPT‑6.2 Sol con esfuerzo `xhigh` para el orquestador, el implementador y el revisor. `make modelo` comprueba la configuración efectiva. Javier mantiene el control de las prioridades, la apertura remota, las fuentes y el gasto.
 
-El estado de partida es **H4 aceptado en el laboratorio**, con una petición de película sintética que llegó a Jellyfin y quedó disponible en Seerr. Para iniciar el chat siguiente copia este encargo.
+## Estado al cierre
 
-> Asume la coordinación técnica del proyecto multimedia privado con Javier como propietario. Lee `AGENTS.md`, `docs/relevo.md` y `docs/plan.md`. Comprueba la rama, el estado del laboratorio y el modelo con `make estado`, `make estado-h4` y `make modelo`. Usa un encargo acotado por agente y conserva cada seguimiento dentro de su mismo hilo. Propón el objetivo, los encargos y las pruebas antes de abrir el siguiente hito. Devuelve a Javier las decisiones materiales y registra resultados, instrucciones reproducibles y dudas abiertas en el tablero.
+**H4 aceptado en el laboratorio.** El commit de cierre de H4 es `424edd5` en `main`. El vídeo sintético solicitado por Ana llegó a Jellyfin, fue reproducido en Firefox y quedó disponible en Seerr. `make probar-h4` pasó también al repetir el ensayo tras detener los contenedores. El resumen de resultados permanece en [Adquisición](adquisicion.md#resultado-de-la-prueba). Usa `make estado` y `make estado-h4` para consultar la disponibilidad actual de ambos laboratorios.
 
 Un agente en una sesión nueva usó esta página para reconstruir el resultado de H4, reconocer las dependencias del piloto y formular la primera prueba de H3. Para continuar en otra máquina, parte del resumen versionado de adquisición y ejecuta allí `make probar-h4` si necesitas evidencia de ese entorno.
 
@@ -37,3 +37,13 @@ La integración de series de H3 es el paso técnico previo al piloto. Si Javier 
 La ficha candidata para ese ensayo ya se consultó en Seerr. `The Office` (EE. UU., 2005) tiene TMDB `2316`, TVDB `73244`, seis episodios en la primera temporada y veintidós en la segunda. Pide solo la primera temporada desde la interfaz, comprueba que la segunda queda excluida y registra cero órdenes de adquisición en esta fase. El primer encargo de H3 dejará el comando o los pasos para reproducirlo.
 
 Con esa evidencia, abre otro encargo para adaptar el simulador a eventos de Jellyfin y consultas a Sonarr. El primer ensayo debe mostrar las órdenes que emitiría para dos espectadores, el avance del 9 al 10 %, un episodio en cola y una edición con cobertura fuera de la ventana. Antes de probar descargas reales, acuerda con Javier las fuentes y confirma que exista una sola vía que pueda autorizar la captura. Usa una instancia aparte para conservar el laboratorio de películas como prueba de referencia.
+
+## Prompt para el siguiente chat
+
+```text
+Asume la coordinación técnica de /home/javier/proyectos/multimedia-privado con Javier como propietario. Trabaja con GPT-6.2 Sol y razonamiento xhigh. Lee AGENTS.md, docs/relevo.md y docs/plan.md. Verifica la rama, los laboratorios y el modelo con make estado, make estado-h4 y make modelo.
+
+H4 ya está aceptado en el laboratorio. Retoma la integración pendiente de H3. Presenta el encargo del implementador y la prueba del revisor. El primer objetivo es verificar en una instancia aislada que un invitado puede pedir desde Moonfin la temporada 1 de la serie indicada en el relevo y que el administrador puede aprobarla en Seerr. Comprueba que la temporada 2 queda excluida y se emiten cero órdenes de adquisición. Registra la prueba reproducible y eleva a Javier cualquier decisión material sobre fuentes o acceso.
+
+Al cerrar el hito, actualiza el tablero y el relevo, verifica el prompt con make relevo y pega su texto completo en tu respuesta final para que Javier pueda abrir el chat siguiente.
+```

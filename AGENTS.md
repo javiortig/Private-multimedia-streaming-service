@@ -14,6 +14,12 @@ El orquestador y todos los delegados usan `gpt-6.2-sol` con `xhigh`. Aplica ambo
 
 El integrador mantiene [el tablero](docs/plan.md). Al delegar, anota el encargo enviado, quién depende de él y los criterios de aceptación. Al recibir el trabajo, registra el resultado, la prueba reproducible, las limitaciones y quién debe actuar después. Para una decisión material, escribe una justificación breve que el propietario pueda contrastar. Omite credenciales, contenidos personales y deliberaciones internas de los modelos.
 
+## Cierre y relevo de cada hito
+
+- Antes de cerrar, actualiza el tablero y [el relevo vigente](docs/relevo.md). Deja la referencia en Git, las pruebas con su resultado, las decisiones que siguen vigentes, lo pendiente y el primer encargo reproducible con su criterio de aceptación.
+- Escribe en el relevo un prompt específico para el siguiente chat. Comprueba con `make relevo` que se puede recuperar, guarda el cierre en Git y **pega el prompt completo en tu respuesta final**, en un bloque de texto que Javier pueda copiar. Incluye el enlace al relevo.
+- Al entrar en un chat nuevo, lee el relevo, contrasta su estado con Git y sigue el primer encargo dentro de lo autorizado. [Procedimiento de cierre y entrada](docs/colaboracion.md#relevo-del-orquestador).
+
 ## Documentación del código
 
 - Abre cada módulo o script con su propósito. Describe las entradas y salidas que importen para ejecutarlo o mantenerlo, incluidos archivos, variables de entorno y efectos sobre el estado.

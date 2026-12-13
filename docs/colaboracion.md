@@ -9,9 +9,18 @@ El propietario puede reorientar los encargos en el chat. El integrador se ocupa 
 | Inicio de un hito | El integrador presenta propósito, reparto, texto del encargo y prueba prevista. El propietario puede ajustar prioridades. | Comenzar el trabajo que ya esté dentro del alcance autorizado. |
 | Ejecución | Dar noticias cuando se obtiene evidencia relevante o cambia un supuesto. | Investigar, configurar, probar, corregir y dejar pasos reproducibles en la rama. |
 | Bifurcación | Si las alternativas implican un cambio material para el propietario, explicar opción recomendada, alternativa y consecuencias. Esperar su elección para esa parte. | Completar las tareas independientes y preparar evidencia comparable. |
-| Cierre | Mostrar el recorrido disponible, resultados, límites y propuesta del siguiente encargo. | Revisar el cambio desde un contexto independiente y repetir las pruebas tras integrar. |
+| Cierre | Mostrar el resultado, las pruebas y el prompt completo para el chat siguiente. | Revisar el cambio, repetir las pruebas tras integrar y dejar actualizado el relevo. |
 
 Un encargo contiene **objetivo, alcance editable, resultado esperado y entrega**. El revisor recibe el requisito original, la versión y los pasos de ensayo. El integrador conserva la responsabilidad sobre el Compose común. Una propuesta puede revisarse directamente con un comentario sobre su texto antes del siguiente hito.
+
+## Relevo del orquestador
+
+El orquestador saliente prepara el relevo al cerrar cada hito. Puede usar la misma pauta si hay que cambiar de chat en mitad de un encargo. Anota si el hito está aceptado, pendiente o bloqueado y aporta la evidencia que justifica ese estado.
+
+1. Actualiza [el tablero](plan.md) y [el relevo vigente](relevo.md). Registra el último commit de trabajo verificable, qué se probó y cómo, el estado de los servicios que se dejan activos y cualquier limitación o decisión del propietario que afecte al siguiente encargo. Incluye en Git un resumen de la evidencia que se guarda localmente.
+2. Escribe el primer encargo con un resultado observable, el alcance autorizado y una prueba de aceptación. Incluye qué necesita decidir Javier y dónde están las instrucciones para reproducir el recorrido.
+3. Sustituye el bloque «Prompt para el siguiente chat» por el texto exacto que Javier deberá pegar. Incluye el proyecto, el hito que se retoma, los archivos de entrada y el resultado que se debe conseguir. Ejecuta `make relevo` para comprobar el formato. El revisor puede usar únicamente ese prompt y el repositorio para comprobar que entiende el estado y el primer encargo.
+4. Guarda el cierre en Git y entrega a Javier ese mismo prompt completo en el mensaje final. Git conserva los relevos anteriores. El nuevo orquestador verifica la rama y el modelo, lee los archivos pertinentes y presenta el reparto y la prueba del siguiente encargo.
 
 ## Documentación en cada cambio
 
