@@ -1,23 +1,25 @@
-"""Ensaya la aprobación de H4 en Seerr y la lectura del MKV en Jellyfin.
+"""Comprueba la autoaprobación de H4 en Seerr y la lectura del MKV en Jellyfin.
 
 El orquestador incorpora `scripts` a la ruta de importación y configura
 `JELLYFIN_PORT` y `SEERR_PORT` antes de importar el módulo. Suministra las
 cuentas del laboratorio aislado y la clave, carpeta y perfil de su Radarr.
-El módulo deja configurado Radarr en Seerr, conserva la solicitud aprobada
-de Ana y devuelve identificadores y datos de verificación sin credenciales.
+El módulo configura Radarr en Seerr y valida la solicitud de Ana y su
+entrega. Si ya existe, identifica una aprobación histórica del
+administrador. Devuelve identificadores y datos de verificación sin
+credenciales.
 """
 
 from urllib.error import HTTPError
 
 from reproductor import check, session, wait_for
-from solicitudes import PENDING, PROXY, TEST_TITLE, admin_seerr, connect_guest
+from solicitudes import APPROVED, PENDING, PROXY, TEST_TITLE, admin_seerr, connect_guest
 
 
 TMDB_ID = 174695
 YEAR = 1917
 RADARR_HOST = "radarr-h4"
 RADARR_PORT = 7878
-APPROVED = 2
+ADMIN_ID = 1
 FAILED = 4
 COMPLETED = 5
 AVAILABLE = 5
@@ -79,54 +81,58 @@ def _comprobar_titular(request, request_id, ana_id):
           "La solicitud guardada no corresponde a la película de H4 a nombre de Ana.")
 
 
-def _aprobar(seerr, request_id, ana_id, server_id):
-    """Aprueba la solicitud pendiente y espera que Seerr registre el ID de Radarr.
+def _esperar_entrega(seerr, request_id, ana_id, server_id, *, exigir_autoaprobacion):
+    """Espera el vínculo con Radarr y devuelve si Seerr atribuye la aprobación a Ana.
 
-    Acepta una aprobación anterior del administrador y permite reintentar
-    con la API de Seerr una entrega fallida al Radarr H4. Rechaza cualquier
-    otro estado, solicitante o destino. No crea registros en Radarr.
+    Comprueba la petición persistida con el cliente de administración de
+    Seerr. Solo admite la aprobación histórica del propietario cuando
+    `exigir_autoaprobacion` es falso. Lanza RuntimeError si encuentra un
+    estado, aprobador o destino incompatible o se agota el plazo.
     """
     path = f"/request/{request_id}"
-    request = seerr.json(path)
-    _comprobar_titular(request, request_id, ana_id)
-    check(request.get("serverId") in (None, server_id),
-          "La solicitud tiene seleccionado otro servidor Radarr.")
-    check(request["status"] in (PENDING, APPROVED, FAILED, COMPLETED),
-          "La solicitud de Ana tiene un estado incompatible con la aprobación de H4.")
-    if request["status"] in (PENDING, FAILED):
-        action = "approve" if request["status"] == PENDING else "retry"
-        try:
-            seerr.json(f"{path}/{action}", "POST")
-        except HTTPError as error:
-            if error.code != 409:
-                raise
 
     def aceptada():
-        """Confirma la aprobación persistente y la vinculación al Radarr aislado."""
+        """Devuelve la petición aprobada cuando tiene el vínculo con el Radarr aislado."""
         saved = seerr.json(path)
         _comprobar_titular(saved, request_id, ana_id)
+        status = saved["status"]
+        check(status != PENDING, f"La solicitud de Ana #{request_id} sigue pendiente en Seerr (PENDING).")
+        check(status != FAILED,
+              f"Seerr registró un fallo de entrega a Radarr para la solicitud de Ana #{request_id} (FAILED).")
         media = saved["media"]
-        approved = saved["status"] == APPROVED
-        completed = saved["status"] == COMPLETED and media["status"] == AVAILABLE
-        check((approved or completed) and (saved.get("modifiedBy") or {}).get("id") == 1,
-              "Seerr no conservó la aprobación del administrador o falló la entrega a Radarr.")
+        check(status == APPROVED or (status == COMPLETED and media["status"] == AVAILABLE),
+              f"La solicitud de Ana #{request_id} tiene un estado incompatible con H4 "
+              f"(solicitud {status}, medio {media['status']}).")
+        actor_id = (saved.get("modifiedBy") or {}).get("id")
+        if exigir_autoaprobacion:
+            check(actor_id == ana_id,
+                  f"La autoaprobación de la solicitud #{request_id} debe figurar a nombre de Ana "
+                  f"(ID {ana_id}). Seerr devolvió modifiedBy.id={actor_id!r}.")
+        else:
+            check(actor_id in (ana_id, ADMIN_ID),
+                  f"La solicitud existente #{request_id} tiene un aprobador inesperado "
+                  f"(modifiedBy.id={actor_id!r}).")
+        check(saved.get("serverId") in (None, server_id),
+              f"La solicitud #{request_id} tiene seleccionado otro servidor Radarr.")
         if not media.get("externalServiceId"):
-            return False
+            return None
         check(media.get("serviceId") == server_id, "Seerr entregó la película a otro Radarr.")
-        return True
+        return saved
 
-    # La aprobación responde antes de que Radarr devuelva el identificador de la película.
-    wait_for("la entrega de Seerr a Radarr", aceptada, timeout=60)
+    # La respuesta al POST puede llegar antes del identificador de la película en Radarr.
+    saved = wait_for(f"la entrega a Radarr de la solicitud #{request_id}", aceptada, timeout=60)
+    return saved["modifiedBy"]["id"] == ana_id
 
 
-def pedir_y_aprobar(creds, radarr_config):
-    """Solicita la película como Ana mediante Moonbase y devuelve su ID de Seerr.
+def solicitar_y_verificar_entrega(creds, radarr_config):
+    """Solicita la película como Ana y devuelve el ID de Seerr y si se autoaprobó.
 
     Usa `creds` para cotejar la identidad de Ana y del administrador en el
-    laboratorio inicializado. Conecta Seerr con el Radarr aislado descrito
-    por `radarr_config`, verifica la autoría de la petición persistida y
-    confirma su aprobación y entrega. Si se repite, conserva la petición.
-    Lanza una excepción si las identidades, el título o los estados difieren.
+    laboratorio inicializado. Configura el Radarr aislado descrito por
+    `radarr_config` y verifica la identidad, aprobación y entrega de la
+    petición persistida. Si ya hay una petición aprobada, la reutiliza y
+    devuelve False como segundo valor si la aprobó el propietario antes
+    del ensayo. Lanza RuntimeError si las comprobaciones fallan.
     """
     with session("admin", creds["admin"], "h4-seerr-admin") as admin, \
          session("ana", creds["ana"], "h4-seerr-ana") as ana:
@@ -143,22 +149,27 @@ def pedir_y_aprobar(creds, radarr_config):
                 created = ana.json(PROXY + "/request", "POST", {
                     "mediaType": "movie", "mediaId": TMDB_ID, "is4k": False,
                 })
-                request_id = created["id"]
-                check(created["status"] == PENDING,
-                      "La solicitud nueva de Ana debía quedar pendiente.")
             except HTTPError as error:
                 if error.code != 409:
                     raise
-                existing = _solicitudes_pelicula(seerr)
-                if not existing:
+                concurrent = _solicitudes_pelicula(seerr)
+                if not concurrent:
                     raise
-                request_id = existing[0]["id"]
+                request_id = concurrent[0]["id"]
+            else:
+                request_id = created["id"]
+                check(created["status"] == APPROVED,
+                      f"Seerr devolvió estado {created['status']} al crear la solicitud #{request_id} "
+                      f"de Ana. La autoaprobación requiere APPROVED ({APPROVED}).")
+        # Una petición que aparece después de la consulta inicial también debe ser autoaprobada.
+        autoapproved = _esperar_entrega(
+            seerr, request_id, ana_id, server_id, exigir_autoaprobacion=not existing
+        )
         guest_request = ana.json(f"{PROXY}/request/{request_id}")
         _comprobar_titular(guest_request, request_id, ana_id)
-        _aprobar(seerr, request_id, ana_id, server_id)
         check([request["id"] for request in _solicitudes_pelicula(seerr)] == [request_id],
               "No se conservó una única solicitud de Ana para la película de H4.")
-        return request_id
+        return request_id, autoapproved
 
 
 def _pelicula_en_biblioteca(guest):

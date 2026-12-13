@@ -1,9 +1,10 @@
 """Reproduce el flujo de adquisición autorizado dentro del laboratorio H4.
 
 El lanzador fija los puertos, Compose y el estado privado. La prueba levanta
-los servicios, vincula una petición de Ana con Radarr, espera la descarga por
-BitTorrent y verifica el archivo importado en Jellyfin. Deja un informe
-JSON sin credenciales en el directorio del laboratorio.
+los servicios, vincula una petición aprobada de Ana con Radarr, espera la
+descarga por BitTorrent y verifica el archivo importado en Jellyfin. El
+informe JSON guarda el ID de Seerr y el resultado de la autoaprobación en
+el directorio del laboratorio.
 """
 
 import fcntl
@@ -66,7 +67,7 @@ def main():
         preparar_laboratorio()
         creds = accounts()
         configuracion = descargas.configurar(COMPOSE)
-        request_id = solicitud.pedir_y_aprobar(creds, configuracion)
+        request_id, autoapproved = solicitud.solicitar_y_verificar_entrega(creds, configuracion)
         imported = descargas.verificar(configuracion)
         publicar_metadatos(imported["ruta_biblioteca"])
         available = solicitud.verificar_biblioteca(creds)
@@ -75,11 +76,13 @@ def main():
             raise RuntimeError("Seerr todavía no marca como disponible el mismo vídeo que sirve Jellyfin.")
         guardar_evidencia({
             "solicitud_seerr": request_id,
+            "aprobacion_automatica": autoapproved,
             "disponible_en_seerr": available_in_seerr,
             "adquisicion": imported,
             "jellyfin": available,
         })
-        print(f"OK: solicitud {request_id} disponible en Seerr y Jellyfin, "
+        approval = "autoaprobada" if autoapproved else "con aprobación histórica del administrador"
+        print(f"OK: solicitud {request_id} {approval} y disponible en Seerr y Jellyfin, "
               f"{imported['bytes_archivo']} bytes transferidos e importados.")
 
 
