@@ -281,6 +281,20 @@ def _preparar_calidad(api):
         api(f"qualitydefinition/{definicion['id']}", "PUT", {**definicion, "minSize": 0})
 
 
+def _escanear_biblioteca(sonarr):
+    """Espera un escaneo de archivos antes de entregar el catálogo al coordinador."""
+    comando = sonarr.api("command", "POST", {"name": "RescanSeries", "seriesId": sonarr.series_id})
+
+    def terminado():
+        """Comprueba si Sonarr completó su escaneo o comunica que falló."""
+        estado = sonarr.api(f"command/{comando['id']}")
+        if estado["status"] in ("failed", "aborted", "cancelled"):
+            raise RuntimeError("Falló el escaneo de la biblioteca de Sonarr H3.")
+        return estado["status"] == "completed" and estado["result"] == "successful"
+
+    _esperar(terminado, "el escaneo de la biblioteca de Sonarr", 45, (ErrorAPI, OSError))
+
+
 def _conectar_api(compose):
     """Espera la versión local prevista y devuelve URL, clave y cliente HTTP."""
     try:
@@ -325,7 +339,7 @@ def configurar(compose=("docker", "compose")):
 
     El prefijo Compose apunta al proyecto del laboratorio ya iniciado.
     La configuración desactiva RSS, búsquedas automáticas y reintentos de
-    descargas fallidas. Sonarr escanea la biblioteca al registrar la serie.
+    descargas fallidas y espera a que Sonarr escanee la biblioteca.
     """
     compose = tuple(compose)
     url, clave, api = _conectar_api(compose)
@@ -354,4 +368,5 @@ def configurar(compose=("docker", "compose")):
     serie = _preparar_serie(api, perfil)
     sonarr = Sonarr(url, clave, BIBLIOTECA, perfil, serie, indexador)
     _esperar(sonarr.catalogo, "el catálogo de Sonarr", 45, (ErrorAPI, OSError))
+    _escanear_biblioteca(sonarr)
     return sonarr
