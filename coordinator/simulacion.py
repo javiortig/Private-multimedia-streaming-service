@@ -48,8 +48,8 @@ def validated_catalog(scenario):
     return episodes
 
 
-def create_tables(db):
-    """Asegura el esquema de reproducción y órdenes en la transacción de `db`."""
+def create_playback_table(db):
+    """Asegura el esquema compartido de progreso en la transacción de `db`."""
     db.execute("""
         CREATE TABLE IF NOT EXISTS playback (
             viewer TEXT NOT NULL,
@@ -59,6 +59,11 @@ def create_tables(db):
             PRIMARY KEY (viewer, series)
         )
     """)
+
+
+def create_tables(db):
+    """Asegura el esquema de reproducción y órdenes en la transacción de `db`."""
+    create_playback_table(db)
     db.execute("""
         CREATE TABLE IF NOT EXISTS orders (
             release_id TEXT NOT NULL PRIMARY KEY,
@@ -114,10 +119,27 @@ def next_episode_ids(db, episodes):
 
     wanted = set()
     for series, anchor in db.execute("SELECT series, anchor_episode_id FROM playback"):
-        if anchor in positions and episodes[anchor]["series"] == series:
+        # SQLite guarda la serie como texto aunque el catálogo use un ID entero.
+        if anchor in positions and str(episodes[anchor]["series"]) == series:
             first = positions[anchor] + 1
-            wanted.update(by_series[series][first:first + WINDOW_SIZE])
+            wanted.update(by_series[episodes[anchor]["series"]][first:first + WINDOW_SIZE])
     return wanted
+
+
+def snapshot_constraints(episodes, approved_rows, queued):
+    """Devuelve las parejas aprobadas y los IDs presentes en biblioteca o cola."""
+    approved = {(row["series"], row["season"]) for row in approved_rows}
+    available = set(queued)
+    available.update(episode_id for episode_id, episode in episodes.items() if episode["has_file"])
+    return approved, available
+
+
+def aired_approved_episode_ids(episodes, approved):
+    """Devuelve los IDs de episodios emitidos de las temporadas aprobadas."""
+    return {
+        episode_id for episode_id, episode in episodes.items()
+        if episode["aired"] and (episode["series"], episode["season"]) in approved
+    }
 
 
 def order_releases(db, releases, pending, simulated_uncertainties):
@@ -160,9 +182,7 @@ def simulate(db, scenario, episodes):
     create_tables(db)
     record_progress(db, scenario["events"], episodes)
 
-    approved = {(row["series"], row["season"]) for row in scenario["approved"]}
-    available = set(scenario["queued"])
-    available.update(episode_id for episode_id, episode in episodes.items() if episode["has_file"])
+    approved, available = snapshot_constraints(episodes, scenario["approved"], scenario["queued"])
     db.executemany(
         "UPDATE ordered_episodes SET observed = 1 WHERE episode_id = ? AND observed = 0",
         ((episode_id,) for episode_id in available),
@@ -172,11 +192,8 @@ def simulate(db, scenario, episodes):
     already_ordered = {
         episode_id for (episode_id,) in db.execute("SELECT episode_id FROM ordered_episodes")
     }
-    pending = {
-        episode_id for episode_id in next_episode_ids(db, episodes) - available - already_ordered
-        if episodes[episode_id]["aired"]
-        and (episodes[episode_id]["series"], episodes[episode_id]["season"]) in approved
-    }
+    eligible = aired_approved_episode_ids(episodes, approved)
+    pending = (next_episode_ids(db, episodes) & eligible) - available - already_ordered
     orders = order_releases(db, scenario["releases"], pending, set(scenario.get("simulate_uncertain", [])))
     uncertain = [episode_id for (episode_id,) in db.execute("""
         SELECT e.episode_id FROM ordered_episodes AS e
