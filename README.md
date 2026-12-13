@@ -21,7 +21,9 @@ make probar
 make precarga
 ```
 
-`make iniciar` admite repeticiones. `make probar` usa las cuentas de ensayo, modifica el punto de reanudación de Ana y crea o reutiliza una petición pendiente. `make parar` detiene los servicios conservando las cuentas, los archivos y las peticiones. Cuando vuelve a arrancar Docker, recupera Jellyfin y Seerr si estaban en funcionamiento. En este equipo se usa Docker rootless como servicio del usuario, con inicio al entrar en su sesión. Una parada explícita con `make parar` se respeta hasta el siguiente `make iniciar`. Jellyfin y Seerr publican sus puertos en loopback. Las variables `JELLYFIN_PORT` y `SEERR_PORT` permiten utilizar otros puertos locales.
+`make iniciar` admite repeticiones y aplica los permisos de petición a las cuentas de ensayo. `make probar` modifica el punto de reanudación de Ana y comprueba su petición de prueba. `make parar` detiene los servicios conservando las cuentas, los archivos y las peticiones. Cuando vuelve a arrancar Docker, recupera Jellyfin y Seerr si estaban en funcionamiento. En este equipo se usa Docker rootless como servicio del usuario, con inicio al entrar en su sesión. Una parada explícita con `make parar` se respeta hasta el siguiente `make iniciar`. Jellyfin y Seerr publican sus puertos en loopback. Las variables `JELLYFIN_PORT` y `SEERR_PORT` permiten utilizar otros puertos locales.
+
+Los invitados pueden solicitar películas y temporadas directamente en Moonfin. Seerr aprueba las peticiones nuevas al enviarlas y usa los gestores y fuentes configurados. Para una instalación existente, vuelve a ejecutar `make iniciar` en la instancia básica o `make probar-h4` en H4. Las solicitudes anteriores conservan su historial y estado.
 
 Para repetir el recorrido visual en Firefox, instala su binario de pruebas una vez y ejecuta la aceptación. La captura se guarda en `.local/aceptacion-moonfin.png`.
 
@@ -30,7 +32,9 @@ uv tool run --from playwright==1.66.0 playwright install firefox
 make navegador
 ```
 
-La aceptación de peticiones en Firefox se ejecuta con `make peticion-web` tras `make probar`. Usa a Luis para pedir el título de ensayo de 1917 desde Moonfin. Comprueba el resultado en Seerr y retira la petición temporal. El ensayo requiere un laboratorio sin servicios de descarga conectados.
+La aceptación de peticiones en Firefox se ejecuta con `make peticion-web` tras `make probar`. Usa a Luis para pedir el título de ensayo de 1917 desde Moonfin. Comprueba que Seerr lo aprueba con la identidad del invitado y retira la petición temporal. El ensayo usa el laboratorio básico, que funciona sin gestores de descarga conectados.
+
+`make peticion-serie` comprueba en ese laboratorio la autoaprobación de una sola temporada por Moonbase. Conserva cualquier petición existente para la serie de ensayo.
 
 El [prototipo de precarga](docs/precarga.md) se puede ejecutar sin servicios de red. `make simular` procesa dos espectadores y la ventana de tres episodios con estado local en SQLite. `make probar-coordinador` comprueba solapamientos, umbral, temporada, edición, reintentos y concurrencia.
 

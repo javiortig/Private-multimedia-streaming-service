@@ -26,7 +26,7 @@ from moonfin_browser import guest_session
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from reproductor import LOCAL, URL, accounts, check, session
 from solicitudes import (
-    GUEST_PERMISSIONS, PENDING, PROXY, TEST_MOVIE, TEST_TITLE,
+    APPROVED, GUEST_PERMISSIONS, PENDING, PROXY, TEST_MOVIE, TEST_TITLE,
     admin_seerr, auto_approved, no_download_services, same_identity,
 )
 
@@ -61,9 +61,9 @@ def standard_movie_request(request, movie_id, user_id):
 
 
 def ana_request(request, user_id):
-    """Acepta la petición estándar de Ana si es histórica pendiente o autoaprobada."""
+    """Identifica la petición base de Ana, que puede ser anterior a la nueva política."""
     return (standard_movie_request(request, TEST_MOVIE, user_id)
-            and (request["status"] == PENDING or auto_approved(request, user_id)))
+            and request["status"] in (PENDING, APPROVED))
 
 
 def request_for_movie(request, movie_id):
@@ -224,7 +224,7 @@ def main():
         check(len(ana_matches) == 1, "Falta la solicitud previa de Ana. Ejecuta make probar.")
         ana = seerr.json(f"/request/{ana_matches[0]}")
         check(ana["id"] == ana_matches[0] and ana_request(ana, ana_id),
-              "La petición previa de Ana debe estar pendiente o autoaprobada a su nombre.")
+              "La petición previa de Ana debe estar pendiente o aprobada y conservar su autoría.")
         check(not any(request_for_movie(item, LUIS_MOVIE) for item in before.values()),
               "Ya existe una petición para la película de 1917.")
         print(f"Seerr conserva la petición de Ana #{ana['id']} (TMDB #{TEST_MOVIE}) y la película de "

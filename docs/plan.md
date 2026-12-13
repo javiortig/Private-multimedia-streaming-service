@@ -6,9 +6,9 @@
 | --- | --- | --- | --- |
 | H0 · Organización | Integrador y auditoría | Verificado | Repositorio de confianza por decisión de Javier. Orquestador y delegados en Sol con esfuerzo muy alto. `make modelo` y revisión con traza. |
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
-| H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Luis envió la petición desde Moonfin. Seerr devolvió HTTP 201, la guardó pendiente a su nombre y el ensayo retiró exclusivamente la petición temporal. Ana conservó la suya. `make peticion-web`. |
+| H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Una petición nueva de película se autoaprueba desde Moonfin. El ensayo conserva las anteriores. Una petición nueva de serie se autoaprueba para la temporada elegida. `make peticion-web` y `make peticion-serie`. |
 | H3 · Ventana de tres episodios | Precarga y aceptación | Simulación implementada y verificada. Integración pendiente. | `make simular` selecciona E3 y el paquete E6–E7, y devuelve cero órdenes al repetir. Ocho casos de aceptación en `make probar-coordinador`. [Resultados y límites](precarga.md). |
-| H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | Seerr aprobó la petición de Ana. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md). |
+| H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
 
 ## Encargos y entregas del 12 de diciembre de 2026
@@ -41,6 +41,8 @@
 - **Solicitud y biblioteca.** El implementador conectó la petición de Ana por Moonbase, verificó la aprobación de Seerr y comprobó el resultado con una identidad de invitado. La prueba obtuvo la carátula, la sinopsis, la selección de los dos audios, el subtítulo en español y la disponibilidad en Seerr.
 - **Orquestación.** El [relevo del orquestador](relevo.md) describe el estado operativo y deja delimitada la integración pendiente de H3. El piloto remoto sigue siendo una decisión de Javier.
 
+**Cambio de política pedido por Javier.** Los invitados dados de alta pueden pedir películas y series con autoaprobación. El implementador actualizó los permisos y la aceptación en Firefox. La segunda implementación retiró la aprobación manual del flujo H4. El integrador verificó una petición nueva de película en Firefox, una sola temporada por API y la entrega completa al gestor en una instancia H4 nueva. Las solicitudes anteriores conservaron su estado.
+
 ## Incidencias del laboratorio
 
 En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ensayo de Luis en la salida de depuración. Se rotó la clave, se revocaron las sesiones afectadas y se verificó que el token y la clave anteriores devolvían HTTP 401. El nuevo inicio de sesión y la vinculación a Seerr funcionaron con la misma identidad. Las comprobaciones de navegador leen controles concretos y evitan volcar formularios de acceso.
@@ -49,7 +51,7 @@ En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ens
 
 **Documentación en cada entrega.** Javier pidió documentar módulos, scripts y funciones. El integrador dividió el inventario entre servicios, pruebas y herramientas. El implementador actualiza la documentación al cambiar el código. El revisor ejecuta `make comprobar-docs` y verifica la exactitud de los contratos. El criterio queda en la [guía de colaboración](colaboracion.md#documentación-en-cada-cambio).
 
-**Pedir desde la misma aplicación.** Moonbase comunica Moonfin con Seerr; los invitados tienen permiso de petición y el administrador controla el alta. Un invitado no puede abrir directamente la petición de otro. El objeto de catálogo compartido puede identificar al solicitante. Antes de abrir el piloto, Javier podrá decidir si la visibilidad compartida es aceptable.
+**Pedir desde la misma aplicación.** Moonbase comunica Moonfin con Seerr. Los invitados tienen permisos de petición y autoaprobación. El administrador controla el alta. El acceso directo de un invitado a la petición de otro devuelve HTTP 403. El objeto de catálogo compartido puede identificar al solicitante. Antes de abrir el piloto, Javier podrá decidir si la visibilidad compartida es aceptable.
 
 **Tres episodios por delante.** Para el episodio 2, la ventana es 3–5. Si el 4 ya está y el 5 está en cola, solo falta pedir el 3. En el ensayo, la regla de Episeerr buscó el 5 desde dos sesiones y, al acabar la temporada 1, buscó los tres primeros capítulos de la temporada 2. La prueba usa el webhook y la lógica de selección originales de Episeerr v4.1.2 con cola y catálogo de Sonarr simulados. Acredita los comandos que se emitirían. El rango 50–55 % de la prueba sirve para observar el disparo. El valor de producto propuesto es 10 %. [Código de Episeerr ensayado](https://github.com/Vansmak/episeerr/tree/c3dee3ad985331adbf4ef559591d753a24b722ee).
 

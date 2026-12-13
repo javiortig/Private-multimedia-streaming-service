@@ -213,7 +213,7 @@ def test_request(guest, guest_id):
 
     Busca el título fijado mediante la sesión Moonbase de `guest`. Acepta
     una solicitud estándar ya existente de `guest_id` si está pendiente
-    o autoaprobada. Si falta, exige que el POST devuelva la autoaprobación.
+    o aprobada. Si falta, exige que el POST devuelva la autoaprobación.
     Una ficha, solicitud o identidad distinta de la esperada causa
     RuntimeError.
     """
@@ -227,6 +227,8 @@ def test_request(guest, guest_id):
     if requests:
         check(len(requests) == 1, "Hay varias solicitudes existentes para la película de ensayo.")
         request = requests[0]
+        check(request["status"] in (PENDING, APPROVED),
+              "La petición histórica de ensayo tiene un estado inesperado.")
         action = "reutilizada"
     else:
         request = guest.json(PROXY + "/request", "POST", {
@@ -235,7 +237,7 @@ def test_request(guest, guest_id):
         action = "creada"
     check(request["type"] == "movie" and not request["is4k"] and request["requestedBy"]["id"] == guest_id,
           "La solicitud de ensayo debe ser una petición estándar de la invitada.")
-    if action == "creada" or request["status"] != PENDING:
+    if action == "creada":
         check(auto_approved(request, guest_id), "Seerr no devolvió la solicitud autoaprobada por Ana.")
     return request, action
 
@@ -272,7 +274,7 @@ def smoke(creds):
         check(persisted["id"] == request_id and persisted["type"] == "movie"
               and persisted["media"]["tmdbId"] == TEST_MOVIE and not persisted["is4k"]
               and persisted["status"] == request["status"] and persisted["requestedBy"]["id"] == ana_id
-              and (request["status"] == PENDING or auto_approved(persisted, ana_id)),
+              and (action == "reutilizada" or auto_approved(persisted, ana_id)),
               "Seerr no conservó la solicitud de Ana con su estado y autoría.")
         check(ana.json(PROXY + path)["id"] == request_id, "Ana no puede consultar su solicitud.")
         for request_filter, status in (("pending", PENDING), ("approved", APPROVED)):
@@ -287,7 +289,10 @@ def smoke(creds):
         else:
             raise RuntimeError("Luis pudo consultar la solicitud de Ana.")
         no_download_services(seerr)
-    state = "pendiente histórica" if request["status"] == PENDING else "aprobada automáticamente"
+    if auto_approved(persisted, ana_id):
+        state = "aprobada automáticamente"
+    else:
+        state = "pendiente histórica" if persisted["status"] == PENDING else "aprobada anteriormente"
     print(f"OK: '{TEST_TITLE}' {action} como solicitud {state} de Ana (#{request_id}).")
 
 

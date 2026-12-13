@@ -2,7 +2,7 @@
 # Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
 # Docker y uv para las de laboratorio y Codex para las tareas de agentes.
 
-.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar relevo
+.PHONY: iniciar probar navegador peticion-web peticion-serie precarga simular probar-coordinador probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar relevo
 
 iniciar:
 	python3 scripts/reproductor.py iniciar
@@ -18,6 +18,9 @@ navegador:
 
 peticion-web:
 	uv run tests/solicitud_moonfin.py
+
+peticion-serie:
+	python3 tests/solicitud_serie.py
 
 precarga:
 	./scripts/probar-precarga
