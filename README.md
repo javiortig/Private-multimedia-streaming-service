@@ -4,7 +4,7 @@ Desarrollado con multi-agents.
 
 Laboratorio local para que un invitado busque, pida y reproduzca desde Moonfin. Jellyfin guarda la biblioteca y el progreso de cada cuenta. Seerr tramita las solicitudes a través de Moonbase.
 
-**[Tablero de trabajo](docs/plan.md)** · [Cómo dirigir los agentes](docs/colaboracion.md) · [Diseño del servidor](docs/arquitectura.md)
+**[Tablero de trabajo](docs/plan.md)** · [Relevo del orquestador](docs/relevo.md) · [Cómo dirigir los agentes](docs/colaboracion.md) · [Diseño del servidor](docs/arquitectura.md)
 
 ## Entrar al laboratorio
 

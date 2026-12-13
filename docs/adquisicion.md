@@ -23,11 +23,11 @@ make probar-h4
 make estado-h4
 ```
 
-El lanzador usa el proyecto Compose `multimedia-h4` y guarda su estado en `.local/h4/`. Además de los requisitos del laboratorio básico, requiere `curl` y `getent` en el equipo. Las primeras ejecuciones pueden descargar las imágenes, el plugin Moonbase y metadatos públicos de catálogo. Si el IPv4 habitual de Radarr falla, el lanzador comprueba si otra IP de Servarr responde para el nombre original con TLS válido y aplica ese destino solo a Radarr H4.
+El lanzador usa el proyecto Compose `multimedia-h4-aceptacion` y guarda su estado en `.local/h4/aceptacion/`. Para empezar con otros volúmenes, elige otro nombre en `H4_INSTANCIA` y puertos libres o detén antes la instancia actual. Usa el mismo nombre al consultar o detener una instancia. Además de los requisitos del laboratorio básico, requiere `curl` y `getent` en el equipo. Las primeras ejecuciones pueden descargar las imágenes, el plugin Moonbase y metadatos públicos de catálogo. Si el IPv4 habitual de Radarr falla, el lanzador prueba una ruta alternativa con TLS válido para el nombre original y la aplica solo a Radarr H4. Los IPv4 observados durante el ensayo pueden cambiar. `H4_RADARR_METADATA_IPV4` permite proponer otro destino, sujeto a la misma prueba TLS.
 
 La política de espacio del laboratorio usa 1 GiB de reserva por defecto. Cámbiala para un ensayo con `H4_ESPACIO_MINIMO_MIB`. Los puertos locales de Moonfin, Seerr y Radarr son 18496, 18455 y 18478. Se pueden ajustar mediante `H4_JELLYFIN_PORT`, `H4_SEERR_PORT` y `H4_RADARR_PORT`. Los datos y las cuentas del laboratorio básico quedan en su propio proyecto Compose.
 
-La prueba completa escribe `.local/h4/evidencia.json` cuando ha terminado. El informe lleva la fecha del último ensayo completado, por lo que un intento fallido conserva la evidencia anterior. `make parar-h4` detiene la instancia y conserva su estado. Las cuentas de prueba se generan en `.local/h4/cuentas.json`, con permisos de propietario. [Abrir Moonfin H4 en el equipo](http://127.0.0.1:18496/Moonfin/Web/)
+La prueba completa escribe `.local/h4/aceptacion/evidencia.json` cuando ha terminado. El informe lleva la fecha del último ensayo completado, por lo que un intento fallido conserva la evidencia anterior. `make parar-h4` detiene la instancia y conserva su estado. Las cuentas de prueba se generan en `.local/h4/aceptacion/cuentas.json`, con permisos de propietario. [Abrir Moonfin H4 en el equipo](http://127.0.0.1:18496/Moonfin/Web/)
 
 ## Criterios de aceptación
 
@@ -39,6 +39,14 @@ La prueba completa escribe `.local/h4/evidencia.json` cuando ha terminado. El in
 | Biblioteca | Ana ve carátula y sinopsis, y puede acceder al vídeo. La ficha expone las pistas de audio español e inglés y el subtítulo en español. |
 | Espacio | Se comprueba la reserva antes de aceptar la descarga y se configura el mínimo de importación en Radarr. |
 
+## Resultado de la prueba
+
+El 13 de diciembre de 2026, `make probar-h4` completó el recorrido con Seerr 3.5.2, Radarr 7.0.3.10918, qBittorrent 5.3.1 y Jellyfin 12.4.0. Seerr registró la petición de Ana. El qBittorrent de descarga recibió **20.106.313 bytes** y el de semilla registró el mismo total enviado. El historial de Radarr confirmó la entrega al cliente y la importación. La biblioteca y la descarga compartieron dispositivo, inodo y SHA-256, con dos enlaces. Ana pudo elegir el audio en español o inglés y obtener el subtítulo en español. Jellyfin devolvió vídeo, carátula y sinopsis. Seerr marcó como disponible ese mismo ítem.
+
+Al detener la instancia y repetir `make probar-h4` se conservaron la petición 1, los registros de Radarr 1 y 2 y el SHA-256 `2b7c6f73a9d371fab35d8e8052768c7aba60f87361650b03ac13cb4817b4f30b`. La prueba de una reserva artificial superior a la capacidad del volumen se rechazó antes de ordenar descargas. Como comprobación adicional, una sesión de Ana en Firefox abrió la ficha importada, seleccionó el subtítulo en español y reprodujo fotogramas del vídeo. El reproductor ofreció ambas pistas de audio. Este resumen conserva en Git la evidencia del ensayo. El informe detallado se guarda en el equipo con la fecha de ejecución.
+
 El hito se limita a este recorrido local de película. La puesta en producción de la ventana de tres episodios requiere integrar la aprobación de temporada y el coordinador de H3 con Sonarr. Los formatos, cuotas por petición, espacio de transcodificación y recuperación bibliotecaria se dimensionarán con las características del servidor definitivo.
+
+El primer vídeo de ocho segundos llegó a qBittorrent y Radarr lo clasificó como muestra. La edición de aceptación dura treinta segundos para respetar el mínimo que Radarr aplica a esta ficha de catálogo, que indica una duración de tres minutos. La primera instancia se conservó detenida para poder consultar sus datos de diagnóstico. [Detección de muestras en Radarr 7.0.3](https://github.com/Radarr/Radarr/blob/v7.0.3.10918/src/NzbDrone.Core/MediaFiles/MovieImport/DetectSample.cs)
 
 [Servicios en Seerr](https://docs.seerr.dev/using-seerr/settings/services/) · [API de Radarr](https://radarr.video/docs/api/) · [Metadatos NFO de Jellyfin](https://jellyfin.org/docs/general/server/metadata/nfo/)

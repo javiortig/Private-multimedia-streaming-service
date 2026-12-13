@@ -27,7 +27,7 @@ import xml.etree.ElementTree as ET
 
 
 TMDB_ID = 174695
-EDICION = "A.Trip.to.the.Moon.1917.1080p.WEB-DL.AAC2.0.H264-H4"
+EDICION = "A.Trip.to.the.Moon.1917.1080p.WEB-DL.AAC2.0.H264-LABH4"
 MEDIA = "/data"
 BIBLIOTECA = f"{MEDIA}/biblioteca/peliculas"
 TORRENTS = f"{MEDIA}/torrents"

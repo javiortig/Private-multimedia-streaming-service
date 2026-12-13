@@ -58,7 +58,7 @@ def guardar_evidencia(resultado):
 
 def main():
     """Ejecuta una aceptación serializada en el estado aislado y registra el resultado."""
-    if os.getenv("COMPOSE_PROJECT_NAME") != "multimedia-h4" or LOCAL != ROOT / ".local/h4":
+    if LOCAL.parent != ROOT / ".local/h4" or os.getenv("COMPOSE_PROJECT_NAME") != f"multimedia-h4-{LOCAL.name}":
         raise RuntimeError("Ejecuta H4 con make probar-h4 para usar la instancia aislada.")
     LOCAL.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (LOCAL / "aceptacion.lock").open("a") as lock:
@@ -71,12 +71,16 @@ def main():
         publicar_metadatos(imported["ruta_biblioteca"])
         available = solicitud.verificar_biblioteca(creds)
         available_in_seerr = solicitud.comprobar_disponibilidad(creds, request_id, available["jellyfin_id"])
+        if not available_in_seerr:
+            raise RuntimeError("Seerr todavía no marca como disponible el mismo vídeo que sirve Jellyfin.")
         guardar_evidencia({
             "solicitud_seerr": request_id,
             "disponible_en_seerr": available_in_seerr,
             "adquisicion": imported,
             "jellyfin": available,
         })
+        print(f"OK: solicitud {request_id} disponible en Seerr y Jellyfin, "
+              f"{imported['bytes_archivo']} bytes transferidos e importados.")
 
 
 if __name__ == "__main__":

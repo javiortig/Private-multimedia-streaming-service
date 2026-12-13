@@ -8,7 +8,7 @@
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Luis envió la petición desde Moonfin. Seerr devolvió HTTP 201, la guardó pendiente a su nombre y el ensayo retiró exclusivamente la petición temporal. Ana conservó la suya. `make peticion-web`. |
 | H3 · Ventana de tres episodios | Precarga y aceptación | Simulación implementada y verificada. Integración pendiente. | `make simular` selecciona E3 y el paquete E6–E7, y devuelve cero órdenes al repetir. Ocho casos de aceptación en `make probar-coordinador`. [Resultados y límites](precarga.md). |
-| H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | En curso | [Ensayo aislado](adquisicion.md) desde una petición de película hasta la biblioteca. |
+| H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | Seerr aprobó la petición de Ana. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md). |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
 
 ## Encargos y entregas del 12 de diciembre de 2026
@@ -33,6 +33,13 @@
 **Entregas verificadas.** En el navegador, Luis pidió la película de 1917 y Seerr devolvió HTTP 201. El ensayo leyó el registro por su ID y verificó al finalizar que el inventario coincidía con el inicial. La prueba mantiene el tamaño de ventana fijo porque la lupa de esta versión de Moonfin carece de nombre accesible. En el simulador, el autor entregó el módulo en los commits `60d7a62` y `afa9161`. El orquestador comprobó el paquete compartido y la reconciliación parcial de una orden ambigua. El integrador repitió los ocho casos en la rama común.
 
 **Recuperación tras el arranque del equipo.** El 13 de diciembre los servicios locales seguían detenidos tras reiniciar el equipo. Docker Compose aplica ahora `unless-stopped` a Jellyfin y Seerr. El generador de medios solo se ejecuta al preparar el laboratorio. Tras recrear los contenedores, ambos quedaron saludables con sus puertos en loopback. El vídeo se reprodujo en Firefox y la nueva petición temporal se retiró conservando las dos peticiones que ya había en Seerr.
+
+## Cierre de H4 y relevo
+
+- **Fuente.** El implementador generó un MKV propio y un torrent privado. El tracker y ambos qBittorrent se ejecutan sin puertos publicados y dentro de la red interna. El integrador amplió el vídeo a 30 segundos tras comprobar el filtro de muestras de Radarr.
+- **Adquisición.** El implementador configuró Radarr y reunió evidencia de transferencia, importación, reserva de disco y enlace duro. La prueba integrada obtuvo 20.106.313 bytes en ambos extremos y dos enlaces al mismo inodo.
+- **Solicitud y biblioteca.** El implementador conectó la petición de Ana por Moonbase, verificó la aprobación de Seerr y comprobó el resultado con una identidad de invitado. La prueba obtuvo la carátula, la sinopsis, la selección de los dos audios, el subtítulo en español y la disponibilidad en Seerr.
+- **Orquestación.** El [relevo del orquestador](relevo.md) describe el estado operativo y deja delimitada la integración pendiente de H3. El piloto remoto sigue siendo una decisión de Javier.
 
 ## Incidencias del laboratorio
 

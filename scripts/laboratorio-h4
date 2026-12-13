@@ -1,13 +1,18 @@
 #!/bin/sh
 # Arranca, inspecciona o detiene el laboratorio aislado del hito H4.
-# Recibe probar, estado o parar. Fija los archivos de Compose y el estado
-# .local/h4. Respeta las variables H4_JELLYFIN_PORT, H4_SEERR_PORT y H4_RADARR_PORT.
+# Recibe probar, estado o parar. Usa el proyecto y carpeta de H4_INSTANCIA,
+# que por defecto es aceptacion. Respeta los puertos H4_*_PORT y la
+# IP de metadatos de ensayo H4_RADARR_METADATA_IPV4, que se valida por TLS.
 
 set -eu
 cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME=multimedia-h4
+instance="${H4_INSTANCIA:-aceptacion}"
+case "$instance" in
+    *[!a-z0-9-]*|[-]*) printf '%s\n' 'Nombre de instancia H4 inválido.' >&2; exit 2 ;;
+esac
+export COMPOSE_PROJECT_NAME="multimedia-h4-$instance"
 export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.h4.yaml"
-export MULTIMEDIA_LOCAL="$PWD/.local/h4"
+export MULTIMEDIA_LOCAL="$PWD/.local/h4/$instance"
 export JELLYFIN_PORT="${H4_JELLYFIN_PORT:-18496}"
 export SEERR_PORT="${H4_SEERR_PORT:-18455}"
 
@@ -15,12 +20,14 @@ export SEERR_PORT="${H4_SEERR_PORT:-18455}"
 # IP de Servarr que responda para el nombre de Radarr con TLS válido.
 resolver_metadatos() {
     metadata='https://api.radarr.video/v1/movie/174695'
-    if curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null "$metadata"; then
+    if curl -4fs --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null "$metadata"; then
         return
     fi
     ips="$(getent ahostsv4 radarrapi.servarr.com | awk '$2 == "STREAM" { print $1 }' | sort -u)"
-    for ip in $ips; do
-        if curl -4fsS --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null \
+    # Algunos resolvers locales devuelven los mismos destinos para ambos
+    # nombres. Prueba también los destinos de Servarr observados en el ensayo.
+    for ip in ${H4_RADARR_METADATA_IPV4:-} $ips 104.21.3.105 172.67.130.145; do
+        if curl -4fs --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null \
             --resolve "api.radarr.video:443:$ip" "$metadata"; then
             export H4_RADARR_METADATA_IPV4="$ip"
             export COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.h4.metadatos.yaml"
