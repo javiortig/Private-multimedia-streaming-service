@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Vincula y prueba las solicitudes del laboratorio a través de Moonbase."""
+"""Vincula y prueba las solicitudes del laboratorio a través de Moonbase.
+
+La CLI recibe `iniciar` o `probar`. Lee `.local/cuentas.json` y se conecta
+a Jellyfin y Seerr en 127.0.0.1, en los puertos `JELLYFIN_PORT` y
+`SEERR_PORT`. `iniciar` vincula ambos servicios y configura el acceso de
+los invitados. `probar` consulta el catálogo y comprueba la autoría,
+persistencia y visibilidad de una solicitud pendiente de Ana. Imprime
+las URL o el resultado de la prueba y termina con un error si falla.
+"""
 import argparse
 import fcntl
 from http.cookiejar import CookieJar
@@ -28,11 +36,21 @@ TEST_MOVIE = 775
 
 
 class SeerrClient:
+    """Llama a la API local de Seerr conservando las cookies de su sesión."""
+
     def __init__(self):
+        """Crea un cliente con un almacén de cookies vacío."""
         self.cookies = CookieJar()
         self.opener = build_opener(HTTPCookieProcessor(self.cookies))
 
     def json(self, path, method="GET", body=None):
+        """Envía `method` a la ruta `path` bajo `/api/v1` de Seerr.
+
+        Codifica `body` como JSON cuando se proporciona y reenvía el
+        token CSRF de la cookie en la cabecera esperada. Devuelve el JSON
+        decodificado o None si el cuerpo está vacío. Propaga errores HTTP,
+        de conexión y de decodificación.
+        """
         headers = {"Content-Type": "application/json", "Origin": SEERR}
         csrf = next((cookie.value for cookie in self.cookies if cookie.name == "XSRF-TOKEN"), None)
         if csrf:
@@ -45,16 +63,28 @@ class SeerrClient:
 
 
 def same_identity(seerr_user, jellyfin_user):
+    """Indica si los IDs de Jellyfin coinciden, ignorando guiones y mayúsculas."""
     user_id = (seerr_user.get("jellyfinUserId") or "").replace("-", "").lower()
     return user_id == jellyfin_user["Id"].replace("-", "").lower()
 
 
 def no_download_services(seerr):
+    """Lanza RuntimeError si `seerr` tiene configurados Radarr o Sonarr."""
     check(not seerr.json("/settings/radarr") and not seerr.json("/settings/sonarr"),
           "La prueba requiere que Seerr esté sin servicios Radarr y Sonarr.")
 
 
 def admin_seerr(jellyfin_admin, password, setup=False):
+    """Autentica al propietario de Seerr con la clave `password` de Jellyfin.
+
+    Espera a Seerr y permite configurar el enlace inicial si `setup` es
+    verdadero y el servidor está por configurar. Con `jellyfin_admin`
+    verifica que el propietario de Seerr comparte identidad con el
+    administrador local. Verifica también el destino del enlace y el ID
+    del servidor Jellyfin. Devuelve el cliente autenticado y los ajustes
+    públicos leídos antes de autenticar. Un vínculo inesperado provoca
+    RuntimeError.
+    """
     seerr = SeerrClient()
     wait_for("Seerr", lambda: seerr.json("/status"))
     public = seerr.json("/settings/public")
@@ -68,6 +98,7 @@ def admin_seerr(jellyfin_admin, password, setup=False):
     user = seerr.json("/auth/jellyfin", "POST", credentials)
     check(user["id"] == 1 and same_identity(user, jellyfin_admin.json("/Users/Me")),
           "El propietario de Seerr no corresponde al administrador del Jellyfin local.")
+    # Seerr llega a Jellyfin por la red de Compose. El ID confirma el destino.
     link = seerr.json("/settings/jellyfin")
     local_server = Client().json("/System/Info/Public")
     check(link["ip"] == JELLYFIN_HOST and link["port"] == 8096 and not link["useSsl"]
@@ -77,6 +108,11 @@ def admin_seerr(jellyfin_admin, password, setup=False):
 
 
 def imported_guest(seerr, user):
+    """Devuelve la ficha en `seerr` correspondiente a `user` de Jellyfin.
+
+    Importa la cuenta solo si la primera consulta devuelve HTTP 404,
+    luego lee la ficha. Propaga los demás errores HTTP.
+    """
     path = f"/user/jellyfin/{user['Id']}"
     try:
         return seerr.json(path)
@@ -88,6 +124,15 @@ def imported_guest(seerr, user):
 
 
 def start(creds):
+    """Configura Seerr y el proxy de Moonbase con las cuentas de Jellyfin.
+
+    Usa `creds` para autenticar a `admin` en el laboratorio ya arrancado.
+    Importa los invitados que falten, limita su acceso a solicitudes,
+    sincroniza y habilita Películas y Series y configura Moonbase.
+    Reutiliza el vínculo, las cuentas y los ajustes que ya coincidan.
+    Lanza RuntimeError si las identidades difieren o faltan las bibliotecas
+    esperadas. Imprime las URL locales de Moonfin y Seerr.
+    """
     with session("admin", creds["admin"], "solicitudes-admin") as admin:
         seerr, public = admin_seerr(admin, creds["admin"], setup=True)
         policy = {"defaultPermissions": REQUEST_PERMISSION, "newPlexLogin": False,
@@ -127,6 +172,13 @@ def start(creds):
 
 
 def connect_guest(client, name, password):
+    """Vincula al invitado `name` a Seerr y devuelve su ID de usuario allí.
+
+    Usa la sesión de Jellyfin de `client` y la clave `password` del
+    invitado para iniciar sesión a través de Moonbase. Comprueba que el
+    proxy autentica la misma identidad con permiso solo para solicitar.
+    Lanza RuntimeError si la política, el enlace o la identidad difieren.
+    """
     jellyfin_user = client.json("/Users/Me")
     check(jellyfin_user["Policy"]["IsHidden"] and not jellyfin_user["Policy"]["IsAdministrator"],
           f"La cuenta de {name} debe seguir siendo privada y sin elevación en Jellyfin.")
@@ -144,6 +196,13 @@ def connect_guest(client, name, password):
 
 
 def test_request(guest, guest_id):
+    """Devuelve el ID de la solicitud de ensayo y si fue creada o reutilizada.
+
+    Busca el título fijado mediante la sesión Moonbase de `guest`. Si
+    existe una única solicitud, comprueba que siga pendiente a nombre
+    de `guest_id`. Si falta, la crea en Seerr. Una ficha inesperada, varias
+    solicitudes o un estado o autor distinto causan RuntimeError.
+    """
     search = guest.json(f"{PROXY}/search?query={quote(TEST_TITLE)}")
     check(any(item["id"] == TEST_MOVIE and item["mediaType"] == "movie" for item in search["results"]),
           "La búsqueda de Seerr no devolvió la película de ensayo.")
@@ -166,6 +225,16 @@ def test_request(guest, guest_id):
 
 
 def smoke(creds):
+    """Ensaya por API las solicitudes a través del proxy de Moonbase.
+
+    Usa `creds` para verificar el vínculo administrativo y las sesiones
+    separadas de Ana y Luis. Comprueba que Radarr y Sonarr estén ausentes,
+    que Seerr conserve la solicitud pendiente de Ana y que el listado y
+    la consulta directa respeten los permisos de ambos invitados. La
+    solicitud queda guardada para repetir el ensayo. Imprime el resultado
+    o lanza RuntimeError si falla una comprobación. El recorrido en
+    Firefox se ejecuta con `make peticion-web`.
+    """
     with session("admin", creds["admin"], "solicitudes-admin") as admin:
         seerr, public = admin_seerr(admin, creds["admin"])
         check(public["initialized"] and public["mediaServerLogin"]
@@ -198,10 +267,12 @@ def smoke(creds):
 
 
 def main():
+    """Ejecuta la acción indicada por la CLI bajo un bloqueo local."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("iniciar", "probar"))
     args = parser.parse_args()
     creds = accounts()
+    # Serializa los ensayos de este script para evitar peticiones duplicadas.
     with (LOCAL / "solicitudes.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         (start if args.action == "iniciar" else smoke)(creds)

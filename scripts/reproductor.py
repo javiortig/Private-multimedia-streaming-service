@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Arranque y prueba local de Moonfin con Jellyfin. Solo requiere la biblioteca estándar."""
+"""Arranque y prueba local de Moonfin con Jellyfin.
+
+La CLI recibe `iniciar` o `probar` y usa la biblioteca estándar de Python.
+Lee las claves de `.local/cuentas.json` y elige el puerto en 127.0.0.1
+mediante `JELLYFIN_PORT`.
+`iniciar` prepara Moonbase, Jellyfin y las cuentas y bibliotecas de ensayo.
+`probar` comprueba el acceso al MP4 y actualiza el progreso de Ana.
+Cada acción imprime su resultado o termina con un error.
+"""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -29,11 +37,19 @@ GUESTS = ("ana", "luis")
 
 
 def digest(path):
+    """Devuelve el SHA-256 hexadecimal del archivo en `path`."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def install_plugin():
+    """Instala la versión fijada de Moonbase en el directorio local de Jellyfin.
+
+    Reutiliza el ZIP de `.local` si su SHA-256 coincide. Conserva una
+    instalación previa si la DLL coincide con la del ZIP y existe el
+    índice web. Lanza RuntimeError si detecta un paquete descargado o
+    un directorio ya instalado que difieren de lo esperado.
+    """
     archive = LOCAL / "plugin.zip"
     if not archive.is_file() or digest(archive) != PLUGIN_SHA:
         with tempfile.NamedTemporaryFile(dir=LOCAL) as download:
@@ -56,10 +72,17 @@ def install_plugin():
         with tempfile.TemporaryDirectory(dir=LOCAL) as staging:
             prepared = Path(staging) / "Moonfin"
             zip_file.extractall(prepared)
+            # Publica el directorio entero para evitar una instalación parcial.
             prepared.rename(target)
 
 
 def accounts(create=False):
+    """Devuelve las claves de ensayo por nombre de usuario.
+
+    Si `create` es verdadero y falta el archivo, genera las contraseñas
+    y publica el JSON mediante un reemplazo atómico en `.local`. Lanza
+    RuntimeError si el archivo falta o concede permisos al grupo u otros.
+    """
     if not ACCOUNTS.exists() and create:
         passwords = {user: secrets.token_urlsafe(24) for user in ("admin", *GUESTS)}
         with tempfile.NamedTemporaryFile(mode="w", dir=LOCAL, delete=False) as out:
@@ -74,11 +97,21 @@ def accounts(create=False):
 
 
 class Client:
+    """Envía peticiones a Jellyfin con identidad de dispositivo y token opcional."""
+
     def __init__(self, device="setup"):
+        """Crea un cliente sin token que se identifica como `device`."""
         self.token = None
         self.device = device
 
     def request(self, path, method="GET", body=None, query=None, headers=None):
+        """Abre una respuesta HTTP para `path` en el Jellyfin local.
+
+        Usa el verbo `method`, codifica `body` como JSON y añade `query`
+        a la URL. Los `headers` de la llamada pueden sobrescribir los
+        predeterminados. El llamante cierra la respuesta. Propaga errores
+        HTTP y de conexión, con un timeout de 20 segundos para la E/S.
+        """
         auth = f'MediaBrowser Client="Laboratorio", Device="Ensayo", DeviceId="{self.device}", Version="1.0"'
         if self.token:
             auth += f', Token="{self.token}"'
@@ -91,6 +124,11 @@ class Client:
         }), timeout=20)
 
     def json(self, path, method="GET", body=None, **query):
+        """Lee el JSON para `path` con `method`, `body` y parámetros `query`.
+
+        Cierra la respuesta y devuelve su contenido decodificado o None
+        si está vacía. Propaga errores HTTP y de decodificación.
+        """
         with self.request(path, method, body, query=query) as response:
             payload = response.read()
         return json.loads(payload) if payload else None
@@ -98,6 +136,11 @@ class Client:
 
 @contextmanager
 def session(user, password, device):
+    """Abre una sesión de Jellyfin para `user` con su `password` desde `device`.
+
+    Entrega un Client autenticado y solicita el cierre de sesión al salir
+    del contexto, incluso si falla su bloque.
+    """
     client = Client(device)
     result = client.json("/Users/AuthenticateByName", "POST", {"Username": user, "Pw": password})
     client.token = result["AccessToken"]
@@ -108,6 +151,13 @@ def session(user, password, device):
 
 
 def wait_for(description, check, timeout=100):
+    """Devuelve el primer resultado verdadero de `check()`.
+
+    Espera un segundo antes de reintentar ante un resultado falso,
+    un error HTTP 5xx o un fallo de red. Propaga los errores HTTP con
+    código inferior a 500. Comprueba el plazo `timeout` en segundos
+    entre intentos y, al agotarse, lanza RuntimeError con `description`.
+    """
     end = time.monotonic() + timeout
     while True:
         try:
@@ -125,10 +175,20 @@ def wait_for(description, check, timeout=100):
 
 
 def start():
+    """Arranca Jellyfin en Compose y prepara el laboratorio local.
+
+    Instala Moonbase y espera al endpoint público de Jellyfin. Completa
+    el asistente inicial cuando procede, reutiliza las cuentas y
+    bibliotecas existentes y aplica la política de invitado. Si una
+    biblioteca esperada apunta a otra ruta, lanza RuntimeError. Solicita
+    un refresco e imprime la URL de Moonfin y la ruta de las credenciales.
+    """
     install_plugin()
     subprocess.run(["docker", "compose", "up", "-d", "jellyfin"], cwd=ROOT, check=True)
     public = Client()
+
     def ready_info():
+        """Devuelve la información pública con el estado del asistente, o None."""
         info = public.json("/System/Info/Public")
         return info if isinstance(info, dict) and "StartupWizardCompleted" in info else None
 
@@ -170,6 +230,10 @@ def start():
 
 
 def movie(client):
+    """Busca con `client` la ficha de «Laboratorio» con sinopsis y carátula.
+
+    Devuelve la ficha o None si no aparece entre los resultados.
+    """
     items = client.json("/Items", Recursive="true", IncludeItemTypes="Movie",
                         SearchTerm="Laboratorio", Fields="MediaSources,Overview", Limit=10)["Items"]
     return next((item for item in items if item["Name"] == "Laboratorio"
@@ -177,11 +241,21 @@ def movie(client):
 
 
 def check(condition, message):
+    """Lanza RuntimeError con `message` si `condition` es falsa."""
     if not condition:
         raise RuntimeError(message)
 
 
 def smoke():
+    """Comprueba la página de Moonfin y las API de reproducción de Jellyfin.
+
+    Con las cuentas locales, valida permisos, metadatos, carátula, pistas
+    y los primeros bytes del MP4. Envía eventos de reproducción y deja
+    guardado un nuevo punto de reanudación de Ana. Comprueba que se lee
+    en un segundo cliente y que Luis conserva el suyo. Imprime el éxito
+    o lanza RuntimeError si falla una comprobación. La reproducción en
+    Firefox se prueba con `make navegador`.
+    """
     creds = accounts()
     public = Client()
     with public.request("/Moonfin/Web/") as response:
@@ -206,6 +280,7 @@ def smoke():
         state_url = f"/UserItems/{item}/UserData"
         old = ana.json(state_url)["PlaybackPositionTicks"]
         other = luis.json(state_url)["PlaybackPositionTicks"]
+        # La lectura del segundo cliente debe demostrar un cambio de progreso.
         position = 1_200_000_000 if old != 1_200_000_000 else 1_300_000_000
         event = {"ItemId": item, "MediaSourceId": source["Id"], "CanSeek": True,
                  "PlayMethod": "DirectPlay", "PlaySessionId": uuid.uuid4().hex}
@@ -221,11 +296,12 @@ def smoke():
 
 
 def main():
+    """Ejecuta la acción indicada por la CLI bajo un bloqueo local."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("iniciar", "probar"))
     args = parser.parse_args()
     LOCAL.mkdir(mode=0o700, exist_ok=True)
-    # Serialize setup, including initial passwords, and the smoke's test-user progress events.
+    # Evita carreras al preparar las cuentas o modificar el progreso de ensayo.
     with (LOCAL / "reproductor.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         (start if args.action == "iniciar" else smoke)()
