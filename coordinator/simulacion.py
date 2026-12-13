@@ -28,6 +28,8 @@ def validated_catalog(scenario):
         positions.add(position)
 
     for event in scenario["events"]:
+        if type(event["seq"]) is not int:
+            raise ValueError("La secuencia del evento debe ser un entero")
         progress = event["progress"]
         if type(progress) is not int or not 0 <= progress <= 100:
             raise ValueError("El progreso debe ser un entero entre 0 y 100")

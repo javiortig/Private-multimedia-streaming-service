@@ -1,0 +1,30 @@
+{
+  "approved": [
+    {"series": "Laboratorio", "season": 1}
+  ],
+  "episodes": [
+    {"id": 101, "series": "Laboratorio", "season": 1, "number": 1, "aired": true, "has_file": true},
+    {"id": 102, "series": "Laboratorio", "season": 1, "number": 2, "aired": true, "has_file": true},
+    {"id": 103, "series": "Laboratorio", "season": 1, "number": 3, "aired": true, "has_file": false},
+    {"id": 104, "series": "Laboratorio", "season": 1, "number": 4, "aired": true, "has_file": true},
+    {"id": 105, "series": "Laboratorio", "season": 1, "number": 5, "aired": true, "has_file": false},
+    {"id": 106, "series": "Laboratorio", "season": 1, "number": 6, "aired": true, "has_file": false},
+    {"id": 107, "series": "Laboratorio", "season": 1, "number": 7, "aired": true, "has_file": false},
+    {"id": 108, "series": "Laboratorio", "season": 1, "number": 8, "aired": true, "has_file": true},
+    {"id": 201, "series": "Laboratorio", "season": 2, "number": 1, "aired": true, "has_file": false},
+    {"id": 202, "series": "Laboratorio", "season": 2, "number": 2, "aired": true, "has_file": false},
+    {"id": 203, "series": "Laboratorio", "season": 2, "number": 3, "aired": true, "has_file": false}
+  ],
+  "queued": [105],
+  "releases": [
+    {"id": "paquete-sin-detalle", "episode_ids": null},
+    {"id": "paquete-dos-temporadas", "episode_ids": [103, 201]},
+    {"id": "edicion-E03", "episode_ids": [103]},
+    {"id": "edicion-E06-E07", "episode_ids": [106, 107]},
+    {"id": "edicion-T2E01", "episode_ids": [201]}
+  ],
+  "events": [
+    {"user": "ana", "episode_id": 102, "progress": 10, "seq": 1},
+    {"user": "luis", "episode_id": 104, "progress": 16, "seq": 1}
+  ]
+}

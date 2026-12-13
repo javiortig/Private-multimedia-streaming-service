@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | H0 · Organización | Integrador y auditoría | Verificado | Repositorio de confianza por decisión de Javier. Orquestador y delegados en Sol con esfuerzo muy alto. `make modelo` y revisión con traza. |
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
-| H2 · Peticiones en Moonfin | Integración de solicitudes | Probado en la API de Moonbase y Seerr | Petición pendiente de Ana conservada al repetir. Luis tiene su propia cuenta y recibe 403 al abrir la solicitud de Ana. |
-| H3 · Ventana de tres episodios | Precarga y aceptación | Ensayo de Episeerr terminado. Integración pendiente. | `make precarga` reproduce la búsqueda de un episodio en cola y el salto a una temporada sin aprobar en la regla ensayada. |
+| H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Luis envió la petición desde Moonfin. Seerr devolvió HTTP 201, la guardó pendiente a su nombre y el ensayo retiró exclusivamente la petición temporal. Ana conservó la suya. `make peticion-web`. |
+| H3 · Ventana de tres episodios | Precarga y aceptación | Simulación implementada y verificada. Integración pendiente. | `make simular` selecciona E3 y el paquete E6–E7, y devuelve cero órdenes al repetir. Ocho casos de aceptación en `make probar-coordinador`. [Resultados y límites](precarga.md). |
 | H4 · Adquisición e importación | Implementación, tras H3 | Pendiente | Ensayar una fuente autorizada desde petición hasta biblioteca. Probar selección de audio y subtítulos, importación atómica, carátulas y espacio libre. |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
 
@@ -21,6 +21,17 @@
 | Integrador → aceptación local | Comprobar el acceso por navegador y reproducir la prueba de Episeerr desde un contexto independiente. | Se confirmó que la prueba separa las llamadas a Sonarr de una descarga real. Se corrigió el catálogo de ensayo para que el episodio que Ana ya estaba viendo tuviera archivo. |
 | Integrador → orquestador del proyecto | Revisar el reparto de autoridad y proponer un encargo para el revisor de precarga. | La revisión de solo lectura confirmó el control del propietario sobre acceso, experiencia y presupuesto. El encargo de revisión exige identificar qué episodios se seleccionan, cuándo y con qué evidencia. La primera traza registró 17 eventos y cinco ejecuciones de comandos terminadas, con código final 0. Se conserva en `.local/trazas/`. |
 
+## Encargos del 13 de diciembre de 2026
+
+| De → a | Encargo | Prueba acordada |
+| --- | --- | --- |
+| Integrador → agente de peticiones | Terminar el recorrido de Luis en Firefox con el título homónimo de 1917. | Enviar desde Moonfin, comprobar autor y estado en Seerr y retirar solo la solicitud temporal. La petición previa de Ana debe conservarse. |
+| Integrador → revisor de precarga | Comparar el coste de adaptar Episeerr con el de mantener un coordinador local. | Contrastar cola compartida, temporada aprobada, reinicios y paquetes multiepisodio con el código de las versiones examinadas. |
+| Javier → orquestador → autor del coordinador | Validar un coordinador local en simulación con estado SQLite. | [Contrato de la simulación](precarga.md). Dos espectadores, reinicio, exclusión de paquetes y órdenes ambiguas; el revisor comprueba el resultado desde la CLI. |
+| Integrador → orquestador técnico Sol | Coordinar las entregas y revisar la aceptación antes de cerrar. | Revisar el ensayo del navegador y distinguir los resultados reales de los simulados. Elevar la decisión sobre mantenimiento a Javier. |
+
+**Entregas verificadas.** En el navegador, Luis pidió la película de 1917 y Seerr devolvió HTTP 201. El ensayo leyó el registro por su ID y verificó al finalizar que el inventario coincidía con el inicial. La prueba mantiene el tamaño de ventana fijo porque la lupa de esta versión de Moonfin carece de nombre accesible. En el simulador, el autor entregó el módulo en los commits `60d7a62` y `afa9161`. El orquestador comprobó el paquete compartido y la reconciliación parcial de una orden ambigua. El integrador repitió los ocho casos en la rama común.
+
 ## Incidencias del laboratorio
 
 En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ensayo de Luis en la salida de depuración. Se rotó la clave, se revocaron las sesiones afectadas y se verificó que el token y la clave anteriores devolvían HTTP 401. El nuevo inicio de sesión y la vinculación a Seerr funcionaron con la misma identidad. Las comprobaciones de navegador leen controles concretos y evitan volcar formularios de acceso.
@@ -31,4 +42,4 @@ En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ens
 
 **Tres episodios por delante.** Para el episodio 2, la ventana es 3–5. Si el 4 ya está y el 5 está en cola, solo falta pedir el 3. En el ensayo, la regla de Episeerr buscó el 5 desde dos sesiones y, al acabar la temporada 1, buscó los tres primeros capítulos de la temporada 2. La prueba usa el webhook y la lógica de selección originales de Episeerr v4.1.2 con cola y catálogo de Sonarr simulados. Acredita los comandos que se emitirían. El rango 50–55 % de la prueba sirve para observar el disparo. El valor de producto propuesto es 10 %. [Código de Episeerr ensayado](https://github.com/Vansmak/episeerr/tree/c3dee3ad985331adbf4ef559591d753a24b722ee).
 
-**Próximo encargo propuesto.** Al implementador le corresponde comparar un ajuste pequeño a Episeerr con un coordinador local que reutilice las API de Jellyfin y Sonarr. El revisor recibirá el mismo catálogo y deberá comprobar dos espectadores, episodios presentes o en cola, fin de temporada, episodios sin emitir y reinicio durante una petición. La elección que añada un componente de mantenimiento vuelve a Javier con el coste y la evidencia. La aprobación de una temporada autoriza los episodios comprendidos por la ventana.
+**Decisión del propietario.** Javier eligió el prototipo local en simulación. El [informe de precarga](precarga.md) recoge por qué se descartó activar la regla de Episeerr, el contrato de prueba y qué haría falta para conectar Jellyfin y Sonarr. La apertura a descargas reales es una decisión posterior.

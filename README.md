@@ -28,6 +28,10 @@ uv tool run --from playwright==1.66.0 playwright install firefox
 make navegador
 ```
 
+La aceptación de peticiones en Firefox se ejecuta con `make peticion-web` tras `make probar`. Usa a Luis para pedir el título de ensayo de 1917 desde Moonfin. Comprueba el resultado en Seerr y retira la petición temporal. El ensayo requiere un laboratorio sin servicios de descarga conectados.
+
+El [prototipo de precarga](docs/precarga.md) se puede ejecutar sin servicios de red. `make simular` procesa dos espectadores y la ventana de tres episodios con estado local en SQLite. `make probar-coordinador` comprueba solapamientos, umbral, temporada, edición, reintentos y concurrencia.
+
 ## Dirigir el desarrollo
 
 ```sh
