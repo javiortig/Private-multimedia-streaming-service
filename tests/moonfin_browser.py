@@ -1,4 +1,10 @@
-"""Inicio y cierre de sesión en los ensayos de Moonfin con Firefox."""
+"""Gestiona la sesión de invitado que usan las pruebas de Moonfin en Firefox.
+
+Recibe una página de Playwright, el origen del laboratorio y las
+credenciales que aporta el ensayo. Entrega al ensayo la sesión de Jellyfin
+y solicita su cierre al salir del contexto.
+"""
+
 from contextlib import contextmanager
 import re
 from urllib.parse import urlsplit
@@ -6,6 +12,16 @@ from urllib.parse import urlsplit
 
 @contextmanager
 def guest_session(page, origin, username, password):
+    """Autentica al invitado en Moonfin y cierra su sesión al salir.
+
+    Navega en ``page`` a Moonfin Web en ``origin`` e inicia sesión con
+    ``username`` y ``password``. Cede el JSON de autenticación de la cuenta
+    oculta y sin privilegios de administración. Una vez recibida la sesión,
+    usa su token para pedir el cierre aunque el ensayo falle.
+
+    Lanza ``RuntimeError`` si el formulario falla, si se rechaza el acceso,
+    si la cuenta difiere del invitado esperado o si Jellyfin rechaza el cierre.
+    """
     page.goto(f"{origin}/Moonfin/Web/")
     # Flutter construye el árbol accesible al activar este control.
     page.locator("flt-semantics-placeholder").evaluate("control => control.click()")

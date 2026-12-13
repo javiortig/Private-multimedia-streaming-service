@@ -2,7 +2,13 @@
 # requires-python = ">=3.9"
 # dependencies = ["Flask==3.1.2"]
 # ///
-"""Exercise Episeerr v4.1.2's Jellyfin webhook and Sonarr command selection."""
+"""Ensaya el webhook de Jellyfin y la selección de comandos de Episeerr v4.1.2.
+
+Recibe la ruta de un clon local de Episeerr con la revisión de ensayo.
+Ejecuta sus funciones con un cliente Flask de prueba y un doble de Sonarr
+en memoria. Muestra los comandos de búsqueda, las lecturas de cola y las
+discrepancias con la política de precarga.
+"""
 
 import argparse
 import ast
@@ -20,7 +26,13 @@ WEBHOOK = "/api/integration/jellyfin/webhook"
 
 
 def load_functions(checkout, path, names, dependencies, class_name=None):
-    """Compile the original function bodies without starting Episeerr's background services."""
+    """Carga funciones de Episeerr sin inicializar sus servicios.
+
+    Lee ``path`` en la revisión fijada del clon Git ``checkout``. Extrae
+    con el AST las funciones de ``names`` del módulo o de ``class_name`` y
+    devuelve el espacio de nombres donde las define con ``dependencies``
+    como globales. Lanza ``ValueError`` si falta alguna función pedida.
+    """
     source = subprocess.check_output(["git", "-C", checkout, "show", f"{REVISION}:{path}"], text=True)
     tree = ast.parse(source, filename=path)
     if class_name:
@@ -34,7 +46,10 @@ def load_functions(checkout, path, names, dependencies, class_name=None):
 
 
 class SonarrFixture:
+    """Simula el catálogo, la cola y la recepción de comandos de Sonarr en memoria."""
+
     def __init__(self):
+        """Prepara dos temporadas, el 105 en cola y el registro de comandos."""
         self.episodes = [
             {"id": 100 * season + number, "episodeNumber": number, "seasonNumber": season,
              "hasFile": season == 1 and number in (1, 2, 4, 8), "monitored": season == 1}
@@ -45,6 +60,13 @@ class SonarrFixture:
         self.commands = []
 
     def get(self, url, *, headers, params=None, timeout=None):
+        """Devuelve una respuesta simulada con la cola o los episodios solicitados.
+
+        Interpreta ``url`` y filtra episodios por los IDs de ``params`` o por
+        la temporada de la consulta. Contabiliza cada lectura de la cola.
+        Acepta ``headers`` y ``timeout`` para mantener la interfaz HTTP y
+        falla si la ruta solicitada es ajena a estos dos recursos.
+        """
         target = urlsplit(url)
         if target.path == "/api/v3/queue":
             self.queue_reads += 1
@@ -61,6 +83,12 @@ class SonarrFixture:
         return Mock(ok=True, **{"json.return_value": rows})
 
     def put(self, url, *, headers, json):
+        """Aplica el seguimiento de episodios y devuelve una respuesta exitosa simulada.
+
+        Comprueba en ``url`` la ruta de seguimiento y aplica a los IDs de
+        ``json`` el valor de ``monitored``. Acepta ``headers`` para mantener
+        la interfaz HTTP.
+        """
         assert urlsplit(url).path == "/api/v3/episode/monitor", url
         for episode in self.episodes:
             if episode["id"] in json["episodeIds"]:
@@ -68,12 +96,25 @@ class SonarrFixture:
         return Mock(ok=True)
 
     def post(self, url, *, headers, json):
+        """Registra el comando y devuelve una respuesta exitosa simulada.
+
+        Comprueba en ``url`` la ruta de comandos y guarda ``json`` para
+        que el ensayo pueda inspeccionarlo. Acepta ``headers`` para mantener
+        la interfaz HTTP.
+        """
         assert urlsplit(url).path == "/api/v3/command", url
         self.commands.append(json)
         return Mock(ok=True)
 
 
 def main():
+    """Reproduce los casos de Jellyfin con las funciones de la revisión fijada.
+
+    Lee la ruta del clon de Episeerr de la línea de comandos. Inyecta el
+    catálogo en memoria y usa el cliente de prueba de Flask para comparar
+    las búsquedas de dos espectadores, el filtro de usuario y el salto de
+    temporada. Imprime los resultados y falla si cambia la conducta ensayada.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", help="clon de Vansmak/episeerr que contiene v4.1.2")
     checkout = parser.parse_args().checkout
@@ -91,9 +132,14 @@ def main():
         "get_episode_tracking_key": media["get_episode_tracking_key"],
     }, class_name="JellyfinIntegration")
 
-    # Bridge the subprocess boundary with a known series id and rule. Supplying
-    # no title disables activity/notification outputs after a successful search.
+    # La sonda sustituye el subproceso por una llamada con serie y regla fijas.
+    # Se omite el título para desactivar las salidas de actividad y notificaciones.
     def process_episode(info):
+        """Procesa la temporada y el episodio de ``info`` con la regla de ensayo.
+
+        Exige que el nombre de la serie en ``info`` coincida con el caso y
+        devuelve ``True`` tras llamar a la función original dentro del proceso.
+        """
         assert info["series_name"] == "Serie de prueba"
         media["process_episodes_for_webhook"](1, info["season_number"], info["episode_number"], RULE)
         return True
@@ -105,6 +151,13 @@ def main():
     client = app.test_client()
 
     def playback(user, episode, ticks=52):
+        """Inyecta un evento de progreso por el webhook de prueba.
+
+        Usa ``user`` para identificar la sesión y ``episode`` para el
+        capítulo de la primera temporada. Con duración fija de 100 ticks,
+        ``ticks`` equivale al porcentaje de progreso. Exige una respuesta
+        exitosa y devuelve su mensaje si está presente.
+        """
         response = client.post(WEBHOOK, json={
             "NotificationType": "PlaybackProgress", "ItemType": "Episode", "SeriesName": "Serie de prueba",
             "SeasonNumber": 1, "EpisodeNumber": episode, "SessionId": f"sesion-{user}",

@@ -4,9 +4,13 @@
 # ///
 """Comprueba la solicitud de Luis desde Firefox y su persistencia en Seerr.
 
-Prepara el laboratorio con make iniciar y make probar. Instala Firefox con
-uv tool run --from playwright==1.66.0 playwright install firefox.
-Ejecuta la prueba con uv run tests/solicitud_moonfin.py.
+Usa las cuentas locales, la película de ensayo de 1917 y la petición previa
+de Ana. Muestra los resultados por consola y retira la nueva petición si
+Seerr confirma que coincide con la creada durante el ensayo.
+
+Prepara el laboratorio con ``make iniciar`` y ``make probar``. Instala Firefox con
+``uv tool run --from playwright==1.66.0 playwright install firefox``.
+Ejecuta la prueba con ``uv run tests/solicitud_moonfin.py``.
 """
 
 import fcntl
@@ -31,6 +35,11 @@ LUIS_RELEASE = "1917-01-01"
 
 
 def request_snapshot(seerr):
+    """Devuelve un diccionario de todas las solicitudes de Seerr por ID.
+
+    Pagina con el cliente ``seerr`` autenticado y comprueba que el número
+    de identificadores recogidos coincide con el total anunciado por la API.
+    """
     take = 50
     skip = 0
     requests = {}
@@ -45,25 +54,45 @@ def request_snapshot(seerr):
 
 
 def pending_movie(request, movie_id, user_id):
+    """Indica si la petición de ``user_id`` para ``movie_id`` está pendiente.
+
+    Examina el registro ``request`` de Seerr y exige que sea de película
+    con el indicador de 4K desactivado.
+    """
     return (request_for_movie(request, movie_id) and request["requestedBy"]["id"] == user_id
             and request["status"] == PENDING and not request["is4k"])
 
 
 def request_for_movie(request, movie_id):
+    """Indica si ``request`` pide la película con ID de TMDB ``movie_id``."""
     return request["type"] == "movie" and request["media"]["tmdbId"] == movie_id
 
 
 def target_movie(movie):
+    """Indica si el ID, el título y el estreno de ``movie`` son los de ensayo."""
     return (movie["id"] == LUIS_MOVIE and movie["title"] == TEST_TITLE
             and movie["releaseDate"] == LUIS_RELEASE)
 
 
 def watch_proxy(page, method, path):
+    """Devuelve el contexto de espera de Playwright para una respuesta de Moonbase.
+
+    Observa ``page`` y filtra por el método HTTP ``method`` y la ruta
+    ``path`` del proxy, sin contar la cadena de consulta. Al salir del
+    contexto se puede leer la respuesta capturada mediante ``value``.
+    """
     return page.expect_response(lambda response: response.request.method == method
                                 and response.url.split("?", 1)[0] == URL + PROXY + path)
 
 
 def open_request_dialog(page, luis, luis_id):
+    """Abre el diálogo de ensayo y devuelve el localizador del botón de envío.
+
+    Busca el título en ``page``, la página de Moonfin autenticada como Luis
+    con el área visible de 1365 × 900. Comprueba el año y el ID de TMDB de la
+    ficha y coteja la identidad de Seerr con el usuario de Jellyfin ``luis``
+    y el ID ``luis_id``.
+    """
     skip = page.get_by_role("button", name="Omitir la configuración", exact=True)
     movies = page.get_by_role("button", name="Películas", exact=True)
     skip.or_(movies).first.wait_for()
@@ -102,6 +131,17 @@ def open_request_dialog(page, luis, luis_id):
 
 
 def submit_and_verify(page, submit, seerr, before, ana, luis_id):
+    """Envía la solicitud de Luis, verifica su persistencia y limpia el ensayo.
+
+    Pulsa ``submit`` en ``page`` y verifica con el cliente ``seerr`` que la
+    API guarda la petición de la película, pendiente y a nombre de ``luis_id``.
+    Compara con ``before``, el listado inicial por ID, y ``ana``, la petición
+    previa que debe conservarse.
+
+    Al salir, retira solo una petición nueva cuyo ID y propiedades se puedan
+    confirmar. La prueba falla si detecta peticiones nuevas sin confirmar,
+    si cambia el inventario inicial o si hay gestores de descarga configurados.
+    """
     request_id = None
     try:
         no_download_services(seerr)
@@ -151,6 +191,13 @@ def submit_and_verify(page, submit, seerr, before, ana, luis_id):
 
 
 def main():
+    """Ejecuta la prueba web con la cuenta de Luis bajo el bloqueo de solicitudes.
+
+    Lee las cuentas del laboratorio y coteja las identidades de Ana y Luis
+    en Jellyfin y Seerr. Comprueba las condiciones iniciales de la petición
+    de Ana y la película de 1917, y abre Firefox para enviar y verificar la
+    solicitud temporal de Luis. Informa del recorrido por consola.
+    """
     credentials = accounts()
     with (LOCAL / "solicitudes.lock").open("a") as lock, sync_playwright() as playwright:
         fcntl.flock(lock, fcntl.LOCK_EX)

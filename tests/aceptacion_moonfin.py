@@ -4,11 +4,13 @@
 # ///
 """Comprueba la reproducción de Ana en Moonfin con Firefox sin interfaz gráfica.
 
-Instala el navegador con:
-    uv tool run --from playwright==1.66.0 playwright install firefox
+Usa el laboratorio local, el catálogo de ensayo y la cuenta de Ana de
+``.local/cuentas.json``. Informa del avance y guarda una captura con el
+subtítulo activo en ``.local/aceptacion-moonfin.png``.
 
-Ejecuta desde el repositorio con:
-    uv run tests/aceptacion_moonfin.py
+Instala Firefox con
+``uv tool run --from playwright==1.66.0 playwright install firefox``.
+Ejecuta ``uv run tests/aceptacion_moonfin.py`` desde el repositorio.
 """
 
 import fcntl
@@ -28,6 +30,11 @@ LOCAL = Path(__file__).resolve().parents[1] / ".local"
 
 
 def open_movie(page):
+    """Abre la ficha de Laboratorio y selecciona el subtítulo en español.
+
+    Usa ``page`` con una sesión de Moonfin ya iniciada. Omite la
+    configuración inicial si aparece y deja la ficha lista para reproducir.
+    """
     skip = page.get_by_role("button", name="Omitir la configuración", exact=True)
     movies = page.get_by_role("button", name="Películas", exact=True)
     skip.or_(movies).first.wait_for()
@@ -43,6 +50,14 @@ def open_movie(page):
 
 
 def play_movie(page):
+    """Verifica el audio ofrecido, el avance del vídeo y el subtítulo activo.
+
+    Usa ``page`` en la ficha que ya tiene el subtítulo seleccionado. En
+    Firefox comprueba que se reproducen fotogramas y avanza el tiempo. Salta
+    al tramo del subtítulo de ensayo si hace falta y guarda una captura.
+    Lanza ``RuntimeError`` si Jellyfin devuelve un error de reproducción o
+    la respuesta carece de pista de audio.
+    """
     play = page.get_by_role("button", name=re.compile(r"^Reanudar desde|^Reproducir$"))
     with page.expect_response(lambda response: urlsplit(response.url).path.endswith("/PlaybackInfo")) as playback:
         play.evaluate("control => control.click()")
@@ -79,6 +94,13 @@ def play_movie(page):
 
 
 def main():
+    """Ejecuta la aceptación en la sesión de invitada de Ana.
+
+    Lee la cuenta de un archivo privado y usa ``JELLYFIN_PORT`` o el puerto
+    18096 en loopback. Adquiere el bloqueo del reproductor antes de abrir
+    Firefox y cierra la sesión de Jellyfin al salir de la prueba. Lanza
+    ``RuntimeError`` si el archivo concede permisos al grupo o a otros usuarios.
+    """
     credentials = LOCAL / "cuentas.json"
     if credentials.stat().st_mode & 0o077:
         raise RuntimeError("Se requieren permisos 0600 para .local/cuentas.json.")
