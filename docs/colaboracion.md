@@ -13,6 +13,14 @@ El propietario puede reorientar los encargos en el chat. El integrador se ocupa 
 
 Un encargo contiene **objetivo, alcance editable, resultado esperado y entrega**. El revisor recibe el requisito original, la versión y los pasos de ensayo. El integrador conserva la responsabilidad sobre el Compose común. Una propuesta puede revisarse directamente con un comentario sobre su texto antes del siguiente hito.
 
+## Documentación en cada cambio
+
+El implementador actualiza los contratos del código y las instrucciones de uso afectadas en su propia entrega. El revisor comprueba que las entradas, salidas y efectos descritos coinciden con la implementación. El integrador actualiza el tablero y registra las decisiones que afectan a varios componentes. Una guía de instalación o restauración completa puede tener su propio encargo.
+
+En Python se sigue PEP 257. Las funciones sencillas llevan un resumen de una línea. Las funciones con más condiciones describen también los argumentos, los retornos y las excepciones o efectos que el llamador debe conocer. Los scripts de Shell abren con propósito, dependencias, entradas y salidas relevantes. Los comentarios explican decisiones como adquirir un bloqueo antes de calcular una reserva o publicar un archivo solo cuando está completo. [PEP 257](https://peps.python.org/pep-0257/) · [Guía de comentarios para Shell](https://google.github.io/styleguide/shellguide.html#s4-comments)
+
+`make comprobar-docs` busca docstrings en archivos Python y una cabecera en Shell, el Makefile y el Compose. Incluye los ejecutables sin extensión en `scripts/` y los archivos nuevos visibles para Git. Funciona con Python y Git, sin arrancar el laboratorio. El revisor valida los contratos de las funciones de Shell y comprueba la exactitud y utilidad de las descripciones.
+
 ## Prácticas que hemos adaptado
 
 - El equipo de ingeniería de OpenAI describe cómo orienta a los agentes mediante un archivo breve de entrada y documentación versionada. Aquí `AGENTS.md` enlaza al contrato y al plan, y las decisiones dejan una razón y una prueba. [Experiencia de OpenAI](https://openai.com/index/harness-engineering/) y [ExecPlans](https://developers.openai.com/cookbook/articles/codex_exec_plans).

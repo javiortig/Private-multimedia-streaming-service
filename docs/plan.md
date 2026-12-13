@@ -40,6 +40,8 @@ En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ens
 
 ## Decisiones reproducibles
 
+**Documentación en cada entrega.** Javier pidió documentar módulos, scripts y funciones. El integrador dividió el inventario entre servicios, pruebas y herramientas. El implementador actualiza la documentación al cambiar el código. El revisor ejecuta `make comprobar-docs` y verifica la exactitud de los contratos. El criterio queda en la [guía de colaboración](colaboracion.md#documentación-en-cada-cambio).
+
 **Pedir desde la misma aplicación.** Moonbase comunica Moonfin con Seerr; los invitados tienen permiso de petición y el administrador controla el alta. Un invitado no puede abrir directamente la petición de otro. El objeto de catálogo compartido puede identificar al solicitante. Antes de abrir el piloto, Javier podrá decidir si la visibilidad compartida es aceptable.
 
 **Tres episodios por delante.** Para el episodio 2, la ventana es 3–5. Si el 4 ya está y el 5 está en cola, solo falta pedir el 3. En el ensayo, la regla de Episeerr buscó el 5 desde dos sesiones y, al acabar la temporada 1, buscó los tres primeros capítulos de la temporada 2. La prueba usa el webhook y la lógica de selección originales de Episeerr v4.1.2 con cola y catálogo de Sonarr simulados. Acredita los comandos que se emitirían. El rango 50–55 % de la prueba sirve para observar el disparo. El valor de producto propuesto es 10 %. [Código de Episeerr ensayado](https://github.com/Vansmak/episeerr/tree/c3dee3ad985331adbf4ef559591d753a24b722ee).

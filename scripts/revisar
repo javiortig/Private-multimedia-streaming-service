@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Ejecuta un encargo de revisión en Codex y guarda los eventos operativos en JSONL."""
+"""Ejecuta en Codex un encargo de revisión de solo lectura y guarda su traza.
+
+Recibe el texto del encargo por la CLI y lee el modelo y el esfuerzo del repo.
+Imprime los mensajes del agente, conserva metadatos de ejecución en un JSONL
+privado en `.local/trazas/` y propaga el código de salida de Codex.
+"""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -14,10 +19,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def now():
+    """Devuelve la hora UTC en formato ISO 8601 con precisión de segundos."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def main():
+    """Filtra la salida de Codex, registra los eventos admitidos y devuelve su estado."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("encargo", help="texto del encargo ya acordado")
     prompt = parser.parse_args().encargo
@@ -32,6 +39,7 @@ def main():
     with tempfile.NamedTemporaryFile(mode="w", prefix="revision-", suffix=".jsonl",
                                      dir=directory, delete=False) as trace:
         def record(**fields):
+            """Escribe en la traza los campos autorizados de un evento con su hora UTC."""
             print(json.dumps({"hora": now(), **fields}, ensure_ascii=False), file=trace, flush=True)
 
         print(f"Traza local: {trace.name}", flush=True)

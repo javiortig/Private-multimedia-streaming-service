@@ -1,11 +1,15 @@
-.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador estado parar modelo orquestar
+# Expone las tareas de arranque, verificación y coordinación del proyecto.
+# Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
+# Docker y uv para las de laboratorio y Codex para las tareas de agentes.
+
+.PHONY: iniciar probar navegador peticion-web precarga simular probar-coordinador comprobar-docs estado parar modelo orquestar
 
 iniciar:
 	python3 scripts/reproductor.py iniciar
 	docker compose up -d seerr
 	python3 scripts/solicitudes.py iniciar
 
-probar:
+probar: comprobar-docs
 	python3 scripts/reproductor.py probar
 	python3 scripts/solicitudes.py probar
 
@@ -27,6 +31,9 @@ simular:
 
 probar-coordinador:
 	python3 -m unittest discover -s tests -p test_coordinador.py -v
+
+comprobar-docs:
+	python3 scripts/comprobar-docs.py
 
 estado:
 	@cat docs/plan.md

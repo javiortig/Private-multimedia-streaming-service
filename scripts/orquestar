@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Abre el chat del proyecto o comprueba su configuración efectiva con Codex."""
+"""Abre Codex con el modelo y el esfuerzo de razonamiento del proyecto.
+
+Lee la política de `.codex/config.toml` y los perfiles locales. Con
+`--comprobar`, imprime la configuración efectiva de sesiones efímeras
+sin enviar un encargo al modelo. En uso interactivo inicia Codex en el repo.
+"""
 import argparse
 import json
 import os
@@ -13,6 +18,7 @@ CONFIG = ROOT / ".codex" / "config.toml"
 
 
 def overrides(model, effort):
+    """Devuelve los argumentos de Codex para fijar modelo y esfuerzo en ambos niveles."""
     values = {"model": model, "model_reasoning_effort": effort,
               "agents.default_subagent_model": model,
               "agents.default_subagent_reasoning_effort": effort}
@@ -20,12 +26,19 @@ def overrides(model, effort):
 
 
 def verify(options, model, effort, native=False):
-    # The server resolves this installation's actual configuration without sending a model prompt.
+    """Verifica el modelo y el esfuerzo resueltos por el servidor local de Codex.
+
+    `options` son opciones de la CLI previas a `app-server`. En modo `native`
+    comprueba la capa del proyecto y omite la sesión si la capa está inactiva.
+    Imprime el resultado, cierra el servidor y lanza RuntimeError si la
+    configuración efectiva difiere de la acordada.
+    """
     proc = subprocess.Popen(["codex", *options, "--strict-config", "app-server"], cwd=ROOT,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     number = 0
 
     def call(method, params):
+        """Envía un método JSON-RPC y devuelve el resultado con el ID correspondiente."""
         nonlocal number
         number += 1
         print(json.dumps({"id": number, "method": method, "params": params}), file=proc.stdin, flush=True)
@@ -69,6 +82,7 @@ def verify(options, model, effort, native=False):
 
 
 def main():
+    """Valida la política y ejecuta la comprobación o abre el cliente interactivo."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--comprobar", action="store_true", help="verificar con el servidor local de Codex")
     args = parser.parse_args()

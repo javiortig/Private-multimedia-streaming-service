@@ -13,3 +13,10 @@ El propietario y el agente integrador comparten la coordinación. El propietario
 El orquestador y todos los delegados usan `gpt-6.2-sol` con `xhigh`. Aplica ambos valores cuando delegues con un selector explícito. Los perfiles de implementación y revisión están en `.codex/agents/`. Si el cliente establece otro modelo o agota su cuota, registra la incidencia y conserva el encargo para ese modelo. Comprueba los ajustes al abrir un hito mediante `make modelo` y el selector de la sesión.
 
 El integrador mantiene [el tablero](docs/plan.md). Al delegar, anota el encargo enviado, quién depende de él y los criterios de aceptación. Al recibir el trabajo, registra el resultado, la prueba reproducible, las limitaciones y quién debe actuar después. Para una decisión material, escribe una justificación breve que el propietario pueda contrastar. Omite credenciales, contenidos personales y deliberaciones internas de los modelos.
+
+## Documentación del código
+
+- Abre cada módulo o script con su propósito. Describe las entradas y salidas que importen para ejecutarlo o mantenerlo, incluidos archivos, variables de entorno y efectos sobre el estado.
+- En Python, documenta cada función, método y clase según PEP 257. Una línea basta para contratos simples. Explica los argumentos, el retorno, los efectos y los errores que ayuden a utilizar correctamente un contrato menos evidente. En Shell, documenta el contrato de las funciones justo encima de su definición.
+- Usa comentarios para explicar decisiones, invariantes o dependencias que el código no permita deducir con facilidad. Actualiza el README o la documentación de uso en el mismo cambio si varían los comandos o el comportamiento.
+- El implementador y el revisor ejecutan `make comprobar-docs` al entregar cambios de código. El revisor contrasta los contratos escritos con el comportamiento. [Criterio y reparto](docs/colaboracion.md#documentación-en-cada-cambio).

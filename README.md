@@ -43,3 +43,5 @@ make orquestar
 ```
 
 El primer comando muestra el tablero, los últimos cambios en Git y el estado de los servicios. El segundo comprueba una sesión efímera real de Codex y la configuración efectiva de delegación. El tercero abre el chat interactivo del proyecto. En la aplicación de escritorio puedes abrir directamente esta carpeta y desplegar los agentes desde la actividad del chat. [Guía de subagentes de Codex](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+
+Al modificar código, ejecuta `make comprobar-docs` para detectar cabeceras o docstrings ausentes. `make probar` también ejecuta esta comprobación. El criterio de revisión y las responsabilidades están en la [guía de colaboración](docs/colaboracion.md#documentación-en-cada-cambio).

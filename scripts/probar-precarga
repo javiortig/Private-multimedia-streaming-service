@@ -1,4 +1,9 @@
 #!/bin/sh
+# Ejecuta el ensayo de la ventana de episodios contra Episeerr v4.1.2.
+# Requiere uv y Git. Usa EPISEERR_SRC o .local/episeerr-src como checkout.
+# Una ruta existente debe contener la revisión fijada por el ensayo. Si falta
+# el checkout, clona la etiqueta v4.1.2. Imprime los comandos que se simularon.
+
 set -eu
 cd "$(dirname "$0")/.."
 checkout=${EPISEERR_SRC:-.local/episeerr-src}

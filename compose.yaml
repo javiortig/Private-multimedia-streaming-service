@@ -1,3 +1,7 @@
+# Arranca Jellyfin y Seerr en loopback con una biblioteca de prueba.
+# JELLYFIN_PORT y SEERR_PORT ajustan los puertos del host. Los volúmenes y
+# .local/jellyfin conservan la biblioteca, la caché y el estado de los servicios.
+
 x-jellyfin-image: &jellyfin-image jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
 
 services:
@@ -21,6 +25,7 @@ services:
     volumes:
       - ./.local/jellyfin:/config
       - jellyfin-cache:/cache
+      # El servidor de reproducción solo necesita leer la biblioteca importada.
       - type: volume
         source: media
         target: /media

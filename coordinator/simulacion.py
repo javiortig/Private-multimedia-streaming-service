@@ -1,4 +1,11 @@
-"""Simula la precarga de episodios y conserva el resultado en SQLite."""
+"""Simula las peticiones de una ventana de episodios a partir de un escenario JSON.
+
+La entrada proporciona catálogo, aprobaciones, cola, ediciones disponibles y
+eventos de reproducción. SQLite conserva el episodio de partida de cada
+ventana y las órdenes entre ejecuciones. La CLI devuelve un JSON con las
+órdenes nuevas, los episodios sin edición elegible y las reservas pendientes
+de confirmación. Opera sin red.
+"""
 
 import argparse
 import json
@@ -13,6 +20,11 @@ PROGRESS_THRESHOLD = 10
 
 
 def validated_catalog(scenario):
+    """Devuelve el catálogo indexado por ID tras validar episodios y progreso.
+
+    Lee `episodes` y `events` del escenario. Lanza ValueError ante duplicados,
+    indicadores que no sean booleanos o secuencias y porcentajes inválidos.
+    """
     episodes = {}
     positions = set()
     for episode in scenario["episodes"]:
@@ -37,6 +49,7 @@ def validated_catalog(scenario):
 
 
 def create_tables(db):
+    """Asegura el esquema de reproducción y órdenes en la transacción de `db`."""
     db.execute("""
         CREATE TABLE IF NOT EXISTS playback (
             viewer TEXT NOT NULL,
@@ -62,6 +75,12 @@ def create_tables(db):
 
 
 def record_progress(db, events, episodes):
+    """Guarda el evento más reciente de cada espectador y serie en `db`.
+
+    `episodes` resuelve el episodio de cada evento. Se omiten los IDs
+    desconocidos y las secuencias repetidas o anteriores. Los eventos bajo el
+    umbral avanzan la secuencia sin desplazar el episodio que activó la ventana.
+    """
     for event in events:
         episode = episodes.get(event["episode_id"])
         if episode is None:
@@ -79,6 +98,12 @@ def record_progress(db, events, episodes):
 
 
 def next_episode_ids(db, episodes):
+    """Devuelve un conjunto de IDs que reúne las ventanas de cada espectador.
+
+    `episodes` contiene el catálogo actual por ID. La temporada y el número
+    definen las posiciones. El tamaño se aplica antes de filtrar por
+    disponibilidad y aprobación para conservar el límite de la ventana.
+    """
     by_series = defaultdict(list)
     positions = {}
     ordered_catalog = sorted(episodes.values(), key=lambda ep: (ep["season"], ep["number"]))
@@ -96,6 +121,13 @@ def next_episode_ids(db, episodes):
 
 
 def order_releases(db, releases, pending, simulated_uncertainties):
+    """Registra las ediciones elegibles por orden de preferencia.
+
+    Cada edición debe cubrir solo episodios de `pending`. Las ediciones cuyos
+    IDs figuran en `simulated_uncertainties` se registran como inciertas.
+    Cada alta consume sus episodios de `pending`, que se modifica en el sitio.
+    Devuelve las órdenes nuevas con el ID de edición, los episodios y el estado.
+    """
     existing_releases = {release_id for (release_id,) in db.execute("SELECT release_id FROM orders")}
     new_orders = []
     for release in releases:
@@ -118,8 +150,12 @@ def order_releases(db, releases, pending, simulated_uncertainties):
 
 
 def simulate(db, scenario, episodes):
-    """Combina las ventanas guardadas con el catálogo, las aprobaciones y la cola recibidos."""
-    # Una transacción de escritura abarca el cálculo y el registro de las órdenes.
+    """Aplica un escenario a `db` y devuelve `orders`, `pending` y `uncertain`.
+
+    Recibe el escenario y su catálogo validado por ID. Abre una transacción
+    de escritura que el llamador debe confirmar o revertir.
+    """
+    # El bloqueo temprano impide que dos procesos reserven un episodio de forma simultánea.
     db.execute("BEGIN IMMEDIATE")
     create_tables(db)
     record_progress(db, scenario["events"], episodes)
@@ -152,6 +188,7 @@ def simulate(db, scenario, episodes):
 
 
 def main():
+    """Lee la instantánea y la ruta SQLite de la CLI e imprime el resultado en JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path, help="Archivo JSON con el escenario de ensayo")
     parser.add_argument("--db", required=True, type=Path, help="Archivo SQLite del laboratorio")

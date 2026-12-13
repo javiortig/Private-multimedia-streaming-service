@@ -1,8 +1,13 @@
 #!/bin/sh
+# Prepara la biblioteca sintética del laboratorio a partir de las fuentes de FFmpeg.
+# Usa el volumen /data y el FFmpeg incluido en Jellyfin. Deja un MP4, una
+# carátula, la sinopsis NFO y subtítulos SRT bajo /data/biblioteca/peliculas.
+
 set -eu
 mkdir -p /data/biblioteca/peliculas /data/biblioteca/series /data/torrents
 folder='/data/biblioteca/peliculas/Laboratorio (2026)'
 mkdir -p "$folder"
+# Publica los binarios por renombrado para que Jellyfin solo indexe archivos completos.
 if [ ! -s "$folder/Laboratorio (2026).mp4" ]; then
     /usr/lib/jellyfin-ffmpeg/ffmpeg -nostdin -loglevel error -y \
         -f lavfi -i 'testsrc2=size=160x90:rate=2' \
