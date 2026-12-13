@@ -32,6 +32,8 @@
 
 **Entregas verificadas.** En el navegador, Luis pidió la película de 1917 y Seerr devolvió HTTP 201. El ensayo leyó el registro por su ID y verificó al finalizar que el inventario coincidía con el inicial. La prueba mantiene el tamaño de ventana fijo porque la lupa de esta versión de Moonfin carece de nombre accesible. En el simulador, el autor entregó el módulo en los commits `60d7a62` y `afa9161`. El orquestador comprobó el paquete compartido y la reconciliación parcial de una orden ambigua. El integrador repitió los ocho casos en la rama común.
 
+**Recuperación tras el arranque del equipo.** El 13 de diciembre los servicios locales seguían detenidos tras reiniciar el equipo. Docker Compose aplica ahora `unless-stopped` a Jellyfin y Seerr. El generador de medios solo se ejecuta al preparar el laboratorio. Tras recrear los contenedores, ambos quedaron saludables con sus puertos en loopback. El vídeo se reprodujo en Firefox y la nueva petición temporal se retiró conservando las dos peticiones que ya había en Seerr.
+
 ## Incidencias del laboratorio
 
 En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ensayo de Luis en la salida de depuración. Se rotó la clave, se revocaron las sesiones afectadas y se verificó que el token y la clave anteriores devolvían HTTP 401. El nuevo inicio de sesión y la vinculación a Seerr funcionaron con la misma identidad. Las comprobaciones de navegador leen controles concretos y evitan volcar formularios de acceso.

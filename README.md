@@ -19,7 +19,7 @@ make probar
 make precarga
 ```
 
-`make iniciar` admite repeticiones. `make probar` usa las cuentas de ensayo, modifica el punto de reanudación de Ana y crea o reutiliza una petición pendiente. `make parar` detiene los servicios conservando las cuentas, los archivos y las peticiones. Jellyfin y Seerr publican sus puertos en loopback. Las variables `JELLYFIN_PORT` y `SEERR_PORT` permiten utilizar otros puertos locales.
+`make iniciar` admite repeticiones. `make probar` usa las cuentas de ensayo, modifica el punto de reanudación de Ana y crea o reutiliza una petición pendiente. `make parar` detiene los servicios conservando las cuentas, los archivos y las peticiones. Cuando vuelve a arrancar Docker, recupera Jellyfin y Seerr si estaban en funcionamiento. Una parada explícita con `make parar` se respeta hasta el siguiente `make iniciar`. Jellyfin y Seerr publican sus puertos en loopback. Las variables `JELLYFIN_PORT` y `SEERR_PORT` permiten utilizar otros puertos locales.
 
 Para repetir el recorrido visual en Firefox, instala su binario de pruebas una vez y ejecuta la aceptación. La captura se guarda en `.local/aceptacion-moonfin.png`.
 
