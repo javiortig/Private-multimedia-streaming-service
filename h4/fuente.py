@@ -61,8 +61,8 @@ class Edicion:
     fecha: str
 
     @classmethod
-    def cargar(cls, pelicula):
-        """Calcule las piezas SHA-1 del MKV y el info_hash del torrent privado v1."""
+    def cargar(cls, pelicula, tracker_url=f"{ORIGEN}/announce"):
+        """Calcule el torrent privado v1 de `pelicula` para el tracker indicado."""
         piezas = bytearray()
         tamano = 0
         with pelicula.open("rb") as archivo:
@@ -79,7 +79,7 @@ class Edicion:
             b"pieces": bytes(piezas),
             b"private": 1,
         }
-        torrent = bencode({b"announce": f"{ORIGEN}/announce".encode("ascii"), b"info": info})
+        torrent = bencode({b"announce": tracker_url.encode("ascii"), b"info": info})
         fecha = format_datetime(datetime.now(timezone.utc), usegmt=True)
         return cls(torrent, sha1(bencode(info)).digest(), tamano, fecha)
 

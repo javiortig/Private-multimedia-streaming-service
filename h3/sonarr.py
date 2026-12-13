@@ -146,6 +146,15 @@ class Sonarr:
             if fila.get("episodeId") is not None
         }
 
+    def capturas(self):
+        """Devuelve las órdenes de descarga registradas para la serie de ensayo."""
+        return [
+            {"episodio": fila["episodeId"], "historial": fila["id"],
+             "edicion": fila["sourceTitle"], "info_hash": fila["downloadId"]}
+            for fila in self._paginados("history", "date")
+            if fila.get("eventType") == "grabbed"
+        ]
+
     def ediciones(self, episode_id):
         """Busca por episodio y devuelve ediciones aceptadas con cobertura completa.
 

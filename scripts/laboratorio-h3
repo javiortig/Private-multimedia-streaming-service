@@ -1,0 +1,25 @@
+#!/bin/sh
+# Gestiona una instancia aislada de la precarga H3.
+# Recibe probar, estado, parar, paso o seguir. Usa .local/h3/H3_INSTANCIA y
+# los puertos H3_JELLYFIN_PORT, H3_SEERR_PORT y H3_SONARR_PORT.
+
+set -eu
+cd "$(dirname "$0")/.."
+instance="${H3_INSTANCIA:-aceptacion}"
+case "$instance" in
+    *[!a-z0-9-]*|[-]*) printf '%s\n' 'Nombre de instancia H3 inválido.' >&2; exit 2 ;;
+esac
+export COMPOSE_PROJECT_NAME="multimedia-h3-$instance"
+export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.h3.yaml"
+export MULTIMEDIA_LOCAL="$PWD/.local/h3/$instance"
+export JELLYFIN_PORT="${H3_JELLYFIN_PORT:-18596}"
+export SEERR_PORT="${H3_SEERR_PORT:-18555}"
+
+case "${1:-}" in
+    probar) exec python3 -m h3.aceptacion ;;
+    estado) exec docker compose ps --all ;;
+    parar) exec docker compose stop ;;
+    paso) exec python3 -m h3.puente ;;
+    seguir) exec python3 -m h3.puente --seguir ;;
+    *) printf '%s\n' 'Uso: scripts/laboratorio-h3 {probar|estado|parar|paso|seguir}' >&2; exit 2 ;;
+esac
