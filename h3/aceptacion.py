@@ -158,6 +158,9 @@ def ensayar(jellyfin, seerr, ana, ana_otro, luis, gestor, *, primera):
     check(temporadas_aprobadas(seerr, {int(TVDB_ID)}) == [{"series": int(TVDB_ID), "season": 1}],
           "Solo debe estar autorizada la primera temporada antes de adquirir.")
     encolar_e5(gestor, e[5])
+    # En una instalación nueva los episodios se generan después del arranque
+    # de Jellyfin. Esperamos a su siguiente escaneo antes de enviar progreso.
+    jellyfin.json("/Library/Refresh", "POST")
 
     def localizados():
         """Devuelve el índice de Jellyfin cuando ambos episodios de prueba existen."""
