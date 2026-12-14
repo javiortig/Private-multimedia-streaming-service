@@ -19,7 +19,7 @@ class SonarrDePrueba:
     """Registra las peticiones y simula las respuestas del gestor de series."""
 
     def __init__(self):
-        """Prepara dos ediciones incorrectas y una que cubre solo E3."""
+        """Prepara tres ediciones incorrectas y una que cubre solo E3."""
         self.offers = [
             {"id": "cobertura-desconocida", "episode_ids": None},
             {"id": "paquete-con-episodio-disponible", "episode_ids": [103, 104]},
@@ -68,6 +68,18 @@ class CoordinadorIntegradoTest(unittest.TestCase):
             self.assertEqual(tercero["reconciled"], [103])
             self.assertEqual(tercero["uncertain"], [])
             self.assertEqual(sonarr.sent, ["e3"])
+
+    def test_descarta_episodio_sin_emitir_incluso_en_temporada_aprobada(self):
+        """Retiene el episodio de fecha futura aunque Sonarr ofrezca una edición."""
+        escenario = json.loads(FIXTURE.read_text())
+        next(episode for episode in escenario["episodes"] if episode["id"] == 103)["aired"] = False
+        sonarr = SonarrDePrueba()
+        with tempfile.TemporaryDirectory() as directorio:
+            db = Path(directorio) / "estado.sqlite"
+            resultado = coordinar(db, escenario["episodes"], escenario["approved"], escenario["queued"],
+                                  escenario["events"][:1], sonarr)
+        self.assertEqual(resultado["orders"], [])
+        self.assertEqual(sonarr.sent, [])
 
 
 if __name__ == "__main__":

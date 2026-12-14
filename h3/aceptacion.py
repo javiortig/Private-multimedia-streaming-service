@@ -106,7 +106,10 @@ def posiciones_t1(gestor):
 
 def encolar_e5(gestor, episodio):
     """Prepara y acredita E5 como descarga previa de la temporada aprobada."""
-    if episodio not in gestor.cola():
+    # Tras arrancar, Sonarr puede recuperar el historial antes de refrescar
+    # la cola desde qBittorrent. Una captura registrada impide repetir el POST.
+    ya_capturado = any(row["episodio"] == episodio for row in gestor.capturas())
+    if not ya_capturado and episodio not in gestor.cola():
         candidatos = [item for item in gestor.ediciones(episodio)
                       if item["episode_ids"] == [episodio]]
         check(len(candidatos) == 1, "No se encontró la edición exacta de E5 para preparar la cola.")
@@ -122,8 +125,9 @@ def progreso(jellyfin, invitado, indices, episodio, porcentaje, play_session):
     with invitado.request(f"/Videos/{item}/stream", query={"Static": "true"},
                           headers={"Range": "bytes=0-63"}) as video:
         check(video.status == 206 and video.read(4) == b"\x1a\x45\xdf\xa3", "El invitado no recibe el MKV de ensayo.")
+    # Una sesión pausada conserva el tick exacto entre la escritura y la lectura.
     body = {"ItemId": item, "PositionTicks": posicion, "PlaySessionId": play_session,
-            "CanSeek": True, "PlayMethod": "DirectPlay"}
+            "CanSeek": True, "IsPaused": True, "PlayMethod": "DirectPlay"}
     invitado.json("/Sessions/Playing", "POST", body)
     invitado.json("/Sessions/Playing/Progress", "POST", body)
     user = invitado.json("/Users/Me")["Id"]
@@ -139,13 +143,15 @@ def subprocess_puente():
     return json.loads(subprocess.check_output(comando, cwd=ROOT, text=True))
 
 
-def solo_episodios(resultado, episodios):
-    """Falla si la fase emitió alguna orden para una posición fuera de su objetivo."""
+def comprobar_episodios(resultado, episodios, *, exigir_todos=False):
+    """Comprueba el alcance de las órdenes y su conjunto exacto en la primera ejecución."""
     pedidos = {episode for orden in resultado["orders"] for episode in orden["episode_ids"]}
     check(pedidos <= episodios, f"La fase emitió episodios fuera de su objetivo: {pedidos - episodios}.")
+    if exigir_todos:
+        check(pedidos == episodios, f"La fase inicial no emitió todos los episodios previstos: {episodios - pedidos}.")
 
 
-def ensayar(jellyfin, seerr, ana, luis, gestor):
+def ensayar(jellyfin, seerr, ana, ana_otro, luis, gestor, *, primera):
     """Valida las ventanas y la reconciliación con progreso y órdenes reales."""
     e = posiciones_t1(gestor)
     check(set(e) == set(range(1, 7)), "Falta el catálogo completo de la primera temporada.")
@@ -161,37 +167,39 @@ def ensayar(jellyfin, seerr, ana, luis, gestor):
     indices = wait_for("E2 y E4 reproducibles en Jellyfin", localizados, 90)
 
     inicial = paso(jellyfin, seerr, gestor)
-    solo_episodios(inicial, {e[1]})
+    comprobar_episodios(inicial, {e[1]}, exigir_todos=primera)
     progreso(jellyfin, ana, indices, e[2], 9, "h3-ana")
     debajo = paso(jellyfin, seerr, gestor)
-    solo_episodios(debajo, set())
+    comprobar_episodios(debajo, set())
     progreso(jellyfin, ana, indices, e[2], 10, "h3-ana")
     corte = RespuestaPerdida(gestor, e[3])
     ana_resultado = paso(jellyfin, seerr, gestor, emisor=corte)
-    solo_episodios(ana_resultado, {e[3]})
+    comprobar_episodios(ana_resultado, {e[3]}, exigir_todos=primera)
 
     def confirmar_reinicio():
         """Espera confirmación de E3 usando un proceso nuevo en cada intento."""
         salida = subprocess_puente()
-        solo_episodios(salida, set())
+        comprobar_episodios(salida, set())
         return salida if e[3] not in salida["uncertain"] else None
 
+    if primera:
+        check(corte.enviada, "El primer ensayo debe omitir la respuesta después del POST real de E3.")
     if corte.enviada:
         check(ana_resultado["uncertain"] == [e[3]], "H3 no retuvo E3 tras la respuesta perdida.")
     reinicio = wait_for("la reconciliación de E3 sin duplicar la orden", confirmar_reinicio, 90)
     if corte.enviada:
         check(e[3] in reinicio["reconciled"], "El reinicio debe acreditar la reconciliación de E3.")
-    # La espera de Sonarr puede dejar a la sesión de Ana sin eventos recientes.
-    # Refrescamos ambos eventos para acreditar dos espectadores activos.
-    progreso(jellyfin, ana, indices, e[2], 10, "h3-ana")
     progreso(jellyfin, luis, indices, e[4], 10, "h3-luis")
+    # La segunda sesión de Ana comparte su ventana aunque cambie el dispositivo.
+    progreso(jellyfin, ana_otro, indices, e[2], 10, "h3-ana-segundo")
     luis_resultado = paso(jellyfin, seerr, gestor)
-    solo_episodios(luis_resultado, {e[6]})
+    comprobar_episodios(luis_resultado, {e[6]}, exigir_todos=primera)
     check({(e[2], 10), (e[4], 10)} <= {(p["episodio"], p["porcentaje"]) for p in luis_resultado["progreso"]},
           "Jellyfin debe informar de ambos invitados al 10 %.")
-    solo_episodios(subprocess_puente(), set())
+    repeticion = subprocess_puente()
+    comprobar_episodios(repeticion, set())
     return {"inicio": inicial, "ana_9": debajo, "ana_10": ana_resultado,
-            "reinicio": reinicio, "luis_10": luis_resultado, "ids_t1": e}
+            "reinicio": reinicio, "luis_10": luis_resultado, "repeticion": repeticion, "ids_t1": e}
 
 
 def comprobar_cliente():
@@ -219,9 +227,12 @@ def comprobar_cliente():
 def guardar(resultado):
     """Publica de forma atómica el informe verificable sin credenciales."""
     destino = LOCAL / "evidencia.json"
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    cambios_locales = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT))
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=LOCAL, delete=False) as report:
         json.dump(
-            {"verificado_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), **resultado},
+            {"verificado_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "instancia": LOCAL.name, "revision_git": revision, "cambios_locales": cambios_locales, **resultado},
             report, ensure_ascii=False, indent=2,
         )
         report.write("\n")
@@ -235,15 +246,18 @@ def main():
     LOCAL.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (LOCAL / "aceptacion.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        primera = not (LOCAL / "coordinador.sqlite").exists()
         preparar()
         sembrar()
         gestor = sonarr.configurar()
         creds = accounts()
         with session("admin", creds["admin"], "h3-aceptacion") as jellyfin, \
              session("ana", creds["ana"], "h3-prueba-ana") as ana, \
+             session("ana", creds["ana"], "h3-prueba-ana-segundo") as ana_otro, \
              session("luis", creds["luis"], "h3-prueba-luis") as luis:
             seerr, _ = admin_seerr(jellyfin, creds["admin"])
-            resultado = ensayar(jellyfin, seerr, ana, luis, gestor)
+            resultado = ensayar(jellyfin, seerr, ana, ana_otro, luis, gestor, primera=primera)
+        resultado["ejecucion_inicial"] = primera
         resultado["ediciones_en_qbittorrent"] = comprobar_cliente()
         esperamos = {resultado["ids_t1"][number] for number in (1, 3, 6)}
         resultado["episodios_importados"] = wait_for(
