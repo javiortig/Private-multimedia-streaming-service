@@ -7,7 +7,7 @@
 | H0 · Organización | Integrador y auditoría | Verificado | Repositorio de confianza por decisión de Javier. Orquestador y delegados en Sol con esfuerzo muy alto. `make modelo` y revisión con traza. |
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Una petición nueva de película se autoaprueba desde Moonfin. El ensayo conserva las anteriores. Una petición nueva de serie se autoaprueba para la temporada elegida. `make peticion-web` y `make peticion-serie`. |
-| H3 · Ventana de tres episodios | Precarga y aceptación | Simulación implementada y verificada. Integración pendiente. | `make simular` selecciona E3 y el paquete E6–E7, y devuelve cero órdenes al repetir. Ocho casos de aceptación en `make probar-coordinador`. [Resultados y límites](precarga.md). |
+| H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
 | H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
 
@@ -39,7 +39,13 @@
 - **Fuente.** El implementador generó un MKV propio y un torrent privado. El tracker y ambos qBittorrent se ejecutan sin puertos publicados y dentro de la red interna. El integrador amplió el vídeo a 30 segundos tras comprobar el filtro de muestras de Radarr.
 - **Adquisición.** El implementador configuró Radarr y reunió evidencia de transferencia, importación, reserva de disco y enlace duro. La prueba integrada obtuvo 20.106.313 bytes en ambos extremos y dos enlaces al mismo inodo.
 - **Solicitud y biblioteca.** El implementador conectó la petición de Ana por Moonbase, verificó la aprobación de Seerr y comprobó el resultado con una identidad de invitado. La prueba obtuvo la carátula, la sinopsis, la selección de los dos audios, el subtítulo en español y la disponibilidad en Seerr.
-- **Orquestación.** El [relevo del orquestador](relevo.md) describe el estado operativo y deja delimitada la integración pendiente de H3. El piloto remoto sigue siendo una decisión de Javier.
+- **Orquestación.** El [relevo del orquestador](relevo.md) conserva el estado operativo. El piloto remoto sigue siendo una decisión de Javier.
+
+## Cierre de H3
+
+- **Solicitud.** La prueba de Firefox creó una única petición de T1 autoaprobada para Ana. La repetición conservó el registro.
+- **Coordinación.** El integrador comprobó el umbral del 10 %, dos invitados, el segundo dispositivo de Ana y el arranque en E1. Tras perder de forma controlada una respuesta, otro proceso encontró E3 en Sonarr y evitó repetir el POST.
+- **Gestor.** Sonarr y qBittorrent reales conservaron E5 en cola e importaron E1, E3 y E6 desde la fuente sintética. El [informe de precarga](precarga.md#aceptación-con-servicios-reales) indica las pruebas de servicios y las automatizadas.
 
 **Cambio de política pedido por Javier.** Los invitados dados de alta pueden pedir películas y series con autoaprobación. El implementador actualizó los permisos y la aceptación en Firefox. La segunda implementación retiró la aprobación manual del flujo H4. El integrador verificó una petición nueva de película en Firefox, una sola temporada por API y la entrega completa al gestor en una instancia H4 nueva. Las solicitudes anteriores conservaron su estado.
 

@@ -36,7 +36,7 @@ La aceptación de peticiones en Firefox se ejecuta con `make peticion-web` tras 
 
 `make peticion-serie` comprueba en ese laboratorio la autoaprobación de una sola temporada por Moonbase. Conserva cualquier petición existente para la serie de ensayo.
 
-El [prototipo de precarga](docs/precarga.md) se puede ejecutar sin servicios de red. `make simular` procesa dos espectadores y la ventana de tres episodios con estado local en SQLite. `make probar-coordinador` comprueba solapamientos, umbral, temporada, edición, reintentos y concurrencia.
+La [precarga de series H3](docs/precarga.md) se prueba con `make probar-h3`. Recorre una solicitud de temporada en Moonfin, eventos de dos invitados en Jellyfin y las órdenes a Sonarr. `make coordinar-h3` ejecuta la consulta periódica en el laboratorio. `make simular` y `make probar-coordinador` comprueban las reglas y los casos límite sin arrancar servicios.
 
 `make probar-h4` prueba una petición de invitado, una transferencia BitTorrent de contenido sintético y la importación a Jellyfin. Usa una instancia local separada. Consulta los [criterios, puertos y comandos de H4](docs/adquisicion.md).
 
