@@ -1,0 +1,29 @@
+# Publica los cuatro episodios aprobados de Pioneer One en el índice privado.
+# El origen HTTP se prepara fuera del contenedor. Los pares solo usan
+# la red interna de H3 y Sonarr conserva su ruta de importación.
+
+services:
+  preparar-fuente-h3:
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        serie='/data/biblioteca/series/Pioneer One (2010) [tvdbid-170551]'
+        mkdir -p "$$serie" /data/torrents
+        chown 1000:1000 /data/biblioteca/series "$$serie" /data/torrents /fixture
+        for numero in 1 2 3 4; do
+          destino="/fixture/Pioneer.One.S01E0$$numero.720p.WEB-DL.AAC2.0.H264-H5.mp4"
+          if [ ! -s "$$destino" ]; then
+            cp "/entrada/E$$numero.mp4" "$$destino.tmp"
+            chmod 644 "$$destino.tmp"
+            mv "$$destino.tmp" "$$destino"
+          fi
+        done
+        cat > "$$serie/tvshow.nfo" <<'NFO'
+        <tvshow><title>Pioneer One</title><year>2010</year><tvdbid>170551</tvdbid><tmdbid>33050</tmdbid><plot>Una cápsula regresa a la Tierra. Josh Bernhard y Bracey Smith, Lastsat Productions, distribución original por VODO. CC BY-NC-SA 3.0. https://creativecommons.org/licenses/by-nc-sa/3.0/</plot></tvshow>
+        NFO
+    volumes:
+      - ${H5_PIONEER_ORIGEN:?Faltan los episodios verificados}:/entrada:ro
+  fuente-h3:
+    environment:
+      H3_SERIE: pioneer-one

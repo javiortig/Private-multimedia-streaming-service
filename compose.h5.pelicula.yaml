@@ -1,0 +1,23 @@
+# Usa la edición oficial de Sintel verificada por scripts/laboratorio-h4.
+# El archivo se copia al volumen de semilla. El tracker y ambos pares
+# conservan la red interna y el recorrido de adquisición normal de H4.
+
+services:
+  preparar-fuente-h4:
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        mkdir -p /data/torrents /data/biblioteca/peliculas
+        chown 1000:1000 /data/torrents /data/biblioteca/peliculas /fixture
+        destino=/fixture/Sintel.2010.1080p.WEB-DL.DD5.1.H264-LABH5.mkv
+        if [ ! -s "$$destino" ]; then
+          cp /entrada/Sintel.mkv "$$destino.tmp"
+          chmod 644 "$$destino.tmp"
+          mv "$$destino.tmp" "$$destino"
+        fi
+    volumes:
+      - ${H5_SINTEL_ARCHIVO:?Falta el MKV de Blender verificado}:/entrada/Sintel.mkv:ro
+  fuente-h4:
+    environment:
+      H4_PELICULA: sintel

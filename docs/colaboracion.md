@@ -15,7 +15,7 @@ Un encargo contiene **objetivo, alcance editable, resultado esperado y entrega**
 
 ## Relevo del orquestador
 
-El orquestador saliente prepara el relevo al cerrar cada hito. Puede usar la misma pauta si hay que cambiar de chat en mitad de un encargo. Anota si el hito está aceptado, pendiente o bloqueado y aporta la evidencia que justifica ese estado.
+Javier y el integrador usan un solo chat de coordinación por hito. El integrador mantiene ahí las decisiones, la ejecución, la revisión y las correcciones, aunque haya que esperar una autorización o una dependencia. Javier abre el chat del siguiente hito después del cierre. El relevo recoge la evidencia que justifica el estado alcanzado, las condiciones que afectan al siguiente hito y su primer encargo.
 
 1. Actualiza [el tablero](plan.md) y [el relevo vigente](relevo.md). Registra el último commit de trabajo verificable, qué se probó y cómo, el estado de los servicios que se dejan activos y cualquier limitación o decisión del propietario que afecte al siguiente encargo. Incluye en Git un resumen de la evidencia que se guarda localmente.
 2. Escribe el primer encargo con un resultado observable, el alcance autorizado y una prueba de aceptación. Incluye qué necesita decidir Javier y dónde están las instrucciones para reproducir el recorrido.

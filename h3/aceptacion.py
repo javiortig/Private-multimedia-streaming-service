@@ -66,7 +66,7 @@ def preparar():
     subprocess.run(["uv", "run", "tests/peticion_h3_moonfin.py"], cwd=ROOT, check=True)
 
 
-def sembrar():
+def sembrar(esperadas=SEMBRADAS):
     """Verifica el tracker y añade solo las ediciones destinadas a servir piezas."""
     clave = _configurar_qb(COMPOSE, SEMILLA, "/fixture")
 
@@ -78,13 +78,13 @@ def sembrar():
         for item in items:
             enlace = item.findtext("link")
             atributos = {attr.attrib["name"]: attr.attrib["value"] for attr in item.findall("{*}attr")}
-            for key in SEMBRADAS:
+            for key in esperadas:
                 if enlace == f"{ORIGEN}/release/{key}.torrent":
                     resultado[key] = atributos
         return resultado
 
     publicadas = ofertas()
-    check(set(publicadas) == set(SEMBRADAS), "El índice H3 no contiene las ediciones de ensayo previstas.")
+    check(set(publicadas) == set(esperadas), "El índice no contiene las ediciones previstas.")
     actuales = _qb(COMPOSE, SEMILLA, clave, "torrents/info")
     hashes = {item["hash"] for item in actuales}
     check(hashes <= {item["infohash"] for item in publicadas.values()}, "La semilla H3 tiene torrents ajenos.")
@@ -117,14 +117,16 @@ def encolar_e5(gestor, episodio):
     wait_for("E5 en la cola real de Sonarr", lambda: episodio in gestor.cola(), 75)
 
 
-def progreso(jellyfin, invitado, indices, episodio, porcentaje, play_session):
+def progreso(jellyfin, invitado, indices, episodio, porcentaje, play_session, *, contenedor="mkv"):
     """Envía el progreso de un episodio disponible y espera que Jellyfin lo publique."""
     item, ticks = next((item, ticks) for item, (local, ticks) in indices.items() if local == episodio)
     check(ticks > 0, "Falta la duración del episodio sintético en Jellyfin.")
     posicion = (ticks * porcentaje + 99) // 100
     with invitado.request(f"/Videos/{item}/stream", query={"Static": "true"},
                           headers={"Range": "bytes=0-63"}) as video:
-        check(video.status == 206 and video.read(4) == b"\x1a\x45\xdf\xa3", "El invitado no recibe el MKV de ensayo.")
+        cabecera = video.read(64)
+        formato = cabecera.startswith(b"\x1a\x45\xdf\xa3") if contenedor == "mkv" else b"ftyp" in cabecera
+        check(video.status == 206 and formato, "El invitado no recibe el archivo de ensayo esperado.")
     # Una sesión pausada conserva el tick exacto entre la escritura y la lectura.
     body = {"ItemId": item, "PositionTicks": posicion, "PlaySessionId": play_session,
             "CanSeek": True, "IsPaused": True, "PlayMethod": "DirectPlay"}

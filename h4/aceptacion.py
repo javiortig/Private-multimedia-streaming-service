@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from reproductor import LOCAL, accounts
 from . import descargas, solicitud
+from .fuente import ACTUAL
 
 
 def preparar_laboratorio():
@@ -39,7 +40,7 @@ def publicar_metadatos(video):
     """Añade el arte de ensayo a la ruta importada en el volumen compartido."""
     subprocess.run(
         [*COMPOSE, "run", "--rm", "--no-deps", "--entrypoint", "/bin/sh",
-         "preparar-fuente-h4", "/lab/metadatos.sh", video],
+         "preparar-fuente-h4", "/lab/metadatos.sh", video, ACTUAL.clave],
         cwd=ROOT, check=True,
     )
 
@@ -59,7 +60,11 @@ def guardar_evidencia(resultado):
 
 def main():
     """Ejecuta una aceptación serializada en el estado aislado y registra el resultado."""
-    if LOCAL.parent != ROOT / ".local/h4" or os.getenv("COMPOSE_PROJECT_NAME") != f"multimedia-h4-{LOCAL.name}":
+    proyecto = os.getenv("COMPOSE_PROJECT_NAME")
+    h4 = LOCAL.parent == ROOT / ".local/h4" and proyecto == f"multimedia-h4-{LOCAL.name}"
+    h5 = (ACTUAL.clave == "sintel" and LOCAL == ROOT / ".local/h3/h5-pioneer"
+          and proyecto == "multimedia-h3-h5-pioneer")
+    if not (h4 or h5):
         raise RuntimeError("Ejecuta H4 con make probar-h4 para usar la instancia aislada.")
     LOCAL.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (LOCAL / "aceptacion.lock").open("a") as lock:

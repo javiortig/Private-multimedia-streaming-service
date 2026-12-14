@@ -1,0 +1,37 @@
+# Ensayo remoto de H5. Tailscale mantiene su identidad en un volumen privado.
+# Caddy comparte la red del nodo y requiere el nombre e IP asignados allí.
+# Los contenedores no publican puertos en el host.
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    entrypoint: [tailscaled]
+    command:
+      - --state=/var/lib/tailscale/tailscaled.state
+      - --socket=/var/run/tailscale/tailscaled.sock
+      - --tun=tailscale0
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    cap_add: [NET_ADMIN]
+    volumes:
+      - tailscale-estado:/var/lib/tailscale
+      - tailscale-socket:/var/run/tailscale
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [https]
+    network_mode: service:tailscale
+    environment:
+      H5_SITIO: ${H5_SITIO:-}
+      H5_IP: ${H5_IP:-}
+      H5_CLIENTES: ${H5_CLIENTES:-}
+    volumes:
+      - tailscale-socket:/var/run/tailscale:ro
+      - caddy-datos:/data
+      - caddy-config:/config
+      - ./h5/Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  tailscale-estado:
+  tailscale-socket:
+  caddy-datos:
+  caddy-config:

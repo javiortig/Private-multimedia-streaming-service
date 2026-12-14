@@ -21,20 +21,21 @@ import xml.etree.ElementTree as ET
 
 from h4.descargas import ErrorAPI, _ajustar, _configurar_qb, _esperar, _exec, _proveedor, _qb
 
+from .fuente import ACTUAL
 
 VERSION = "4.0.20.3014"
-TVDB_ID = 73244
+TVDB_ID = ACTUAL.tvdb
 BIBLIOTECA = "/data/biblioteca/series"
-RUTA_SERIE = f"{BIBLIOTECA}/The Office (2005) [tvdbid-{TVDB_ID}]"
+RUTA_SERIE = f"{BIBLIOTECA}/{ACTUAL.titulo} ({ACTUAL.anio}) [tvdbid-{TVDB_ID}]"
 TORRENTS = "/data/torrents"
 SONARR = "sonarr-h3"
 DESCARGA = "descarga-h3"
 FUENTE = "http://fuente-h3:8080"
 CLIENTE = "qBittorrent H3"
-INDEXADOR = "Fuente sintética H3"
+INDEXADOR = ACTUAL.nombre_fuente
 CATEGORIA = "sonarr-h3"
-PERFIL = "HD-1080p"
-CALIDAD_FIXTURE = "WEBDL-1080p"
+PERFIL = ACTUAL.perfil
+CALIDAD_FIXTURE = ACTUAL.calidad
 
 
 def _api(url, clave, ruta, metodo="GET", cuerpo=None, *, consulta=None):
@@ -259,7 +260,7 @@ def _configurar_proveedores(api, clave_descarga):
 
 
 def _preparar_serie(api, perfil):
-    """Crea The Office con búsqueda inicial desactivada y devuelve su ID Sonarr."""
+    """Crea la serie elegida sin búsqueda automática y devuelve su ID Sonarr."""
     series = api("series")
     if any(serie["tvdbId"] != TVDB_ID for serie in series):
         raise RuntimeError("Sonarr tiene series distintas de la del laboratorio H3.")
@@ -272,7 +273,7 @@ def _preparar_serie(api, perfil):
     encontrados = api("series/lookup", consulta={"term": f"tvdb:{TVDB_ID}"})
     serie = next((fila for fila in encontrados if fila["tvdbId"] == TVDB_ID), None)
     if serie is None:
-        raise RuntimeError("Skyhook no encontró The Office por su ID de TVDB.")
+        raise RuntimeError(f"Skyhook no encontró {ACTUAL.titulo} por su ID de TVDB.")
     nueva = api("series", "POST", {
         **serie, "rootFolderPath": BIBLIOTECA, "path": RUTA_SERIE, "qualityProfileId": perfil,
         "monitored": False, "seasonFolder": True,
@@ -282,7 +283,7 @@ def _preparar_serie(api, perfil):
 
 
 def _preparar_calidad(api):
-    """Permite clips sintéticos WEB-DL 1080p en el perfil HD-1080p de H3."""
+    """Permite las ediciones de ensayo con la calidad prevista."""
     definicion = next((fila for fila in api("qualitydefinition") if fila["title"] == CALIDAD_FIXTURE), None)
     if definicion is None:
         raise RuntimeError(f"Sonarr no tiene la definición {CALIDAD_FIXTURE} de H3.")

@@ -12,11 +12,12 @@ credenciales.
 from urllib.error import HTTPError
 
 from reproductor import check, session, wait_for
-from solicitudes import APPROVED, PENDING, PROXY, TEST_TITLE, admin_seerr, connect_guest
+from solicitudes import APPROVED, PENDING, PROXY, admin_seerr, connect_guest
+
+from .fuente import ACTUAL
 
 
-TMDB_ID = 174695
-YEAR = 1917
+TMDB_ID, YEAR, TEST_TITLE = ACTUAL.tmdb, ACTUAL.anio, ACTUAL.titulo
 RADARR_HOST = "radarr-h4"
 RADARR_PORT = 7878
 ADMIN_ID = 1
@@ -67,7 +68,7 @@ def _solicitudes_pelicula(client, prefix=""):
     movie = client.json(f"{prefix}/movie/{TMDB_ID}")
     check(movie["id"] == TMDB_ID and movie["title"] == TEST_TITLE
           and movie["releaseDate"][:4] == str(YEAR),
-          "La ficha de Seerr no corresponde a la película de 1917.")
+          "La ficha de Seerr no corresponde a la edición de ensayo.")
     requests = (movie.get("mediaInfo") or {}).get("requests", [])
     check(len(requests) <= 1, "Seerr contiene solicitudes duplicadas para la película de H4.")
     return requests
@@ -191,11 +192,11 @@ def _pelicula_en_biblioteca(guest):
 
 
 def _verificar_pistas(source):
-    """Comprueba H.264 1080p y AAC bilingüe y devuelve índices de audio y subtítulo."""
+    """Comprueba dimensiones, idiomas y códecs de la edición y devuelve sus índices."""
     streams = source["MediaStreams"]
     check(any(stream["Type"] == "Video" and stream["Codec"] == "h264"
-              and (stream.get("Width"), stream.get("Height")) == (1920, 1080)
-              for stream in streams), "Falta el vídeo H.264 de 1920 × 1080.")
+              and (stream.get("Width"), stream.get("Height")) == (1920, ACTUAL.alto)
+              for stream in streams), "Falta el vídeo H.264 con las dimensiones de la edición.")
     audio = [stream for stream in streams if stream["Type"] == "Audio"]
     spanish = {"es", "spa"}
     english = {"en", "eng"}
@@ -203,10 +204,10 @@ def _verificar_pistas(source):
         label: stream["Index"]
         for label, languages in (("es", spanish), ("en", english))
         for stream in audio
-        if (stream.get("Language") or "").lower() in languages and stream["Codec"] == "aac"
+        if (stream.get("Language") or "").lower() in languages and stream["Codec"] == ACTUAL.codec
     }
-    check(len(audio) == 2 and audio_indices.keys() == {"es", "en"},
-          "Jellyfin no ofrece dos pistas AAC, una en español y otra en inglés.")
+    check(len(audio) == len(ACTUAL.audio) and audio_indices.keys() == set(ACTUAL.audio),
+          "Jellyfin no ofrece las pistas de audio de la edición.")
     subtitle = next((stream for stream in streams if stream["Type"] == "Subtitle"
                      and (stream.get("Language") or "").lower() in spanish
                      and stream["Codec"] in ("srt", "subrip")), None)
@@ -215,10 +216,10 @@ def _verificar_pistas(source):
 
 
 def _verificar_seleccion(guest, item, source_id, audio, subtitle):
-    """Pide las dos selecciones AAC en reproducción directa y lee el SRT."""
+    """Prueba las selecciones de audio de la edición y lee el SRT en español."""
     profile = {
         "Name": "Ensayo H4", "MaxStreamingBitrate": 150_000_000,
-        "DirectPlayProfiles": [{"Type": "Video", "Container": "mkv", "VideoCodec": "h264", "AudioCodec": "aac"}],
+        "DirectPlayProfiles": [{"Type": "Video", "Container": "mkv", "VideoCodec": "h264", "AudioCodec": ACTUAL.codec}],
         "SubtitleProfiles": [{"Format": "srt", "Method": "External"}],
     }
     for language, index in audio.items():

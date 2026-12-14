@@ -6,6 +6,7 @@ fuente-h3:8080. Cada edición tiene su propia tabla temporal de pares.
 
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import os
 from pathlib import Path
 import re
 from urllib.parse import parse_qs, urlsplit
@@ -15,12 +16,40 @@ from h4.fuente import Edicion, TORZNAB, Tracker, bencode
 
 
 ORIGEN = "http://fuente-h3:8080"
-TVDB_ID = "73244"
-TMDB_ID = "2316"
-EPISODIOS = {
-    "S01E01": (1, (1,)), "S01E03": (1, (3,)), "S01E03E04": (1, (3, 4)),
-    "S01E05": (1, (5,)), "S01E06": (1, (6,)), "S02E01": (2, (1,)),
+
+
+@dataclass(frozen=True)
+class Serie:
+    """Describe los episodios autorizados y los metadatos de su edición."""
+
+    titulo: str
+    anio: int
+    tvdb: int
+    tmdb: int
+    prefijo: str
+    sufijo: str
+    extension: str
+    episodios: dict[str, tuple[int, tuple[int, ...]]]
+    nombre_fuente: str
+    perfil: str
+    calidad: str
+
+
+SERIES = {
+    "muestra": Serie(
+        "The Office", 2005, 73244, 2316, "The.Office.US", "1080p.WEB-DL.AAC2.0.H264-H3", "mkv",
+        {"S01E01": (1, (1,)), "S01E03": (1, (3,)), "S01E03E04": (1, (3, 4)),
+         "S01E05": (1, (5,)), "S01E06": (1, (6,)), "S02E01": (2, (1,))},
+        "Fuente sintética H3", "HD-1080p", "WEBDL-1080p",
+    ),
+    "pioneer-one": Serie(
+        "Pioneer One", 2010, 170551, 33050, "Pioneer.One", "720p.WEB-DL.AAC2.0.H264-H5", "mp4",
+        {f"S01E{numero:02d}": (1, (numero,)) for numero in range(1, 5)},
+        "Pioneer One H5", "HD-720p", "WEBDL-720p",
+    ),
 }
+ACTUAL = SERIES[os.getenv("H3_SERIE", "muestra")]
+TVDB_ID, TMDB_ID, EPISODIOS = str(ACTUAL.tvdb), str(ACTUAL.tmdb), ACTUAL.episodios
 
 
 @dataclass(frozen=True)
@@ -37,7 +66,7 @@ class Oferta:
 def capacidades():
     """Describe las búsquedas de serie y las categorías admitidas por el índice."""
     root = ET.Element("caps")
-    ET.SubElement(root, "server", title="Fuente sintética H3")
+    ET.SubElement(root, "server", title=ACTUAL.nombre_fuente)
     ET.SubElement(root, "limits", max="50", default="50")
     searching = ET.SubElement(root, "searching")
     ET.SubElement(searching, "search", available="yes", supportedParams="q")
@@ -53,7 +82,8 @@ def coincide(oferta, params):
     if params.get("tvdbid", [TVDB_ID])[0] != TVDB_ID or params.get("tmdbid", [TMDB_ID])[0] != TMDB_ID:
         return False
     titulo = re.sub(r"[^a-z0-9]", "", params.get("q", [""])[0].casefold())
-    if titulo and "theoffice" not in titulo:
+    esperado = re.sub(r"[^a-z0-9]", "", ACTUAL.titulo.casefold())
+    if titulo and esperado not in titulo:
         return False
     try:
         temporada = int(params.get("season", [oferta.temporada])[0])
@@ -69,7 +99,7 @@ def resultados(ofertas, params):
     """Devuelve el RSS de las ediciones que coinciden con la búsqueda de Sonarr."""
     rss = ET.Element("rss", version="2.0")
     channel = ET.SubElement(rss, "channel")
-    ET.SubElement(channel, "title").text = "Fuente sintética H3"
+    ET.SubElement(channel, "title").text = ACTUAL.nombre_fuente
     ET.SubElement(channel, "link").text = ORIGEN
     ET.SubElement(channel, "description").text = "Episodios de ensayo"
     validas = [(key, oferta) for key, oferta in ofertas.items() if coincide(oferta, params)]
@@ -134,8 +164,8 @@ def main():
     """Carga las ediciones de muestra y abre el servidor interno hasta su parada."""
     ofertas = {}
     for key, (temporada, episodios) in EPISODIOS.items():
-        titulo = f"The.Office.US.{key}.1080p.WEB-DL.AAC2.0.H264-H3"
-        archivo = Path("/fixture", titulo + ".mkv")
+        titulo = f"{ACTUAL.prefijo}.{key}.{ACTUAL.sufijo}"
+        archivo = Path("/fixture", f"{titulo}.{ACTUAL.extension}")
         edicion = Edicion.cargar(archivo, f"{ORIGEN}/announce/{key}")
         ofertas[key] = Oferta(titulo, temporada, episodios, edicion, Tracker(edicion.info_hash))
     with ThreadingHTTPServer(("0.0.0.0", 8080), Fuente) as server:

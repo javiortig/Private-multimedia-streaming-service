@@ -40,6 +40,21 @@ La [precarga de series H3](docs/precarga.md) se prueba con `make probar-h3`. Rec
 
 `make probar-h4` prueba una petición de invitado, una transferencia BitTorrent de contenido sintético y la importación a Jellyfin. Usa una instancia local separada. Consulta los [criterios, puertos y comandos de H4](docs/adquisicion.md).
 
+## Ensayar el piloto H5
+
+`make probar-h5 H5_ENSAYO=mi-ensayo` crea un origen H3 descartable y restaura la copia en un segundo proyecto, con puertos propios y sólo en loopback. Comprueba en Firefox la sesión y la reanudación, compara la petición y la base del coordinador, repite el evento y verifica la revocación a través de Caddy. La revisión deshabilita a Ana en el destino. Usa un nombre nuevo para cada copia. El informe y los archivos de respaldo que contienen credenciales quedan en `.local/h5/mi-ensayo/`. El origen conserva sus datos después de retirar los contenedores.
+
+Para verificar la misma copia en otra instancia vacía, el puerto de Jellyfin debe estar libre, al igual que los puertos relativos de Seerr (menos 41), Sonarr (menos 7) y Caddy (más 1).
+
+```sh
+python3 -m h5.restauracion restaurar mi-ensayo --destino segunda-revision --puerto-destino 18896
+python3 -m h5.restauracion verificar mi-ensayo --destino segunda-revision --puerto-destino 18896
+```
+
+`make probar-h5-pelicula` verifica la edición de *Sintel* de Blender Foundation en una instancia de Radarr independiente. `make probar-h5-serie` verifica *Pioneer One* y reúne la película y la serie en el mismo Moonfin de ensayo, en el puerto local 19196. Los originales se descargan por HTTPS, se cotejan con sus SHA-256 y se ofrecen a los gestores por el tracker interno. Los archivos y las contraseñas quedan fuera de Git. Consulta los [resultados y los permisos de las fuentes](docs/plan.md#fuentes-gratuitas-para-h5).
+
+La vía remota requiere la autorización de Javier. `python3 -m h5.remoto autorizar` crea el nodo y muestra el enlace que el propietario usa para asociarlo a su cuenta. Con MagicDNS y certificados HTTPS habilitados en Tailscale, `python3 -m h5.remoto iniciar IP_ORDENADOR IP_MOVIL` publica el enlace privado de Moonfin sólo para las direcciones Tailscale que indique Javier. Usa la IP asignada a cada dispositivo. `python3 -m h5.remoto estado` consulta el nodo y `python3 -m h5.remoto parar` detiene la entrada. Para la aceptación, comprobar en ambos dispositivos el inicio de sesión, la reproducción, las peticiones y la reanudación, y verificar la retirada de acceso a la cuenta deshabilitada.
+
 ## Dirigir el desarrollo
 
 ```sh
@@ -49,6 +64,6 @@ make orquestar
 make relevo
 ```
 
-`make estado` muestra el tablero, Git y los servicios. `make modelo` comprueba la configuración efectiva del modelo. `make orquestar` abre el chat interactivo del proyecto. `make relevo` imprime el prompt que debes pegar para retomar la coordinación en el chat siguiente. Cada orquestador actualiza ese texto al cerrar su hito. [Procedimiento de relevo](docs/colaboracion.md#relevo-del-orquestador)
+`make estado` muestra el tablero, Git y los servicios. `make modelo` comprueba la configuración efectiva del modelo. `make orquestar` abre el chat interactivo del proyecto. Mantén un solo chat de coordinación por hito. Al cerrar el hito, el integrador actualiza el texto que imprime `make relevo` y Javier abre el chat del siguiente. [Procedimiento de relevo](docs/colaboracion.md#relevo-del-orquestador)
 
 Al modificar código, ejecuta `make comprobar-docs` para detectar cabeceras o docstrings ausentes. `make probar` también ejecuta esta comprobación. El criterio de revisión y las responsabilidades están en la [guía de colaboración](docs/colaboracion.md#documentación-en-cada-cambio).

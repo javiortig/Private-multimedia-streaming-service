@@ -3,6 +3,7 @@
 # Recibe probar, estado o parar. Usa el proyecto y carpeta de H4_INSTANCIA,
 # que por defecto es aceptacion. Respeta los puertos H4_*_PORT y la
 # IP de metadatos de ensayo H4_RADARR_METADATA_IPV4, que se valida por TLS.
+# H4_PELICULA=sintel usa el archivo oficial de Blender en una instancia H5.
 
 set -eu
 cd "$(dirname "$0")/.."
@@ -16,10 +17,43 @@ export MULTIMEDIA_LOCAL="$PWD/.local/h4/$instance"
 export JELLYFIN_PORT="${H4_JELLYFIN_PORT:-18496}"
 export SEERR_PORT="${H4_SEERR_PORT:-18455}"
 
+# Fija las fuentes y el SHA-256 de la edición autorizada en el proyecto H5.
+preparar_sintel() {
+    case "$instance" in
+        h5-*) ;;
+        *) printf '%s\n' 'Sintel requiere una instancia H4 de ensayo con prefijo h5-.' >&2; exit 2 ;;
+    esac
+    export H5_SINTEL_ARCHIVO="$PWD/.local/h5/catalogo/Sintel.2010.1080p.mkv"
+    export COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.h5.pelicula.yaml"
+    if [ "$1" != probar ]; then
+        return
+    fi
+    mkdir -p "$(dirname "$H5_SINTEL_ARCHIVO")"
+    hash='fae11ed41b2c99dfbeabce7ea5458446e21e7b840a982f510f2341919c3d9920'
+    if [ ! -s "$H5_SINTEL_ARCHIVO" ]; then
+        temporal="$(mktemp "$(dirname "$H5_SINTEL_ARCHIVO")/.sintel.XXXXXX")"
+        trap 'rm -f -- "$temporal"' EXIT
+        curl --fail --location --proto '=https' --retry 2 --max-time 900 --silent --show-error \
+            https://download.blender.org/demo/movies/Sintel.2010.1080p.mkv --output "$temporal"
+        printf '%s  %s\n' "$hash" "$temporal" | sha256sum --status --check
+        chmod 644 "$temporal"
+        mv "$temporal" "$H5_SINTEL_ARCHIVO"
+        trap - EXIT
+    fi
+    printf '%s  %s\n' "$hash" "$H5_SINTEL_ARCHIVO" | sha256sum --check
+}
+
+tmdb=174695
+case "${H4_PELICULA:-muestra}" in
+    muestra) ;;
+    sintel) tmdb=45745; preparar_sintel "${1:-}" ;;
+    *) printf '%s\n' 'Edición de ensayo no reconocida.' >&2; exit 2 ;;
+esac
+
 # Prepara el acceso a la API de catálogo. Si el IPv4 habitual falla, busca una
 # IP de Servarr que responda para el nombre de Radarr con TLS válido.
 resolver_metadatos() {
-    metadata='https://api.radarr.video/v1/movie/174695'
+    metadata="https://api.radarr.video/v1/movie/$tmdb"
     if curl -4fs --noproxy '*' --connect-timeout 4 --max-time 8 -o /dev/null "$metadata"; then
         return
     fi

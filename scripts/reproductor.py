@@ -99,10 +99,11 @@ def accounts(create=False):
 class Client:
     """Envía peticiones a Jellyfin con identidad de dispositivo y token opcional."""
 
-    def __init__(self, device="setup"):
-        """Crea un cliente sin token que se identifica como `device`."""
+    def __init__(self, device="setup", *, origin=URL):
+        """Crea un cliente sin token para el origen y dispositivo indicados."""
         self.token = None
         self.device = device
+        self.origin = origin
 
     def request(self, path, method="GET", body=None, query=None, headers=None):
         """Abre una respuesta HTTP para `path` en el Jellyfin local.
@@ -115,7 +116,7 @@ class Client:
         auth = f'MediaBrowser Client="Laboratorio", Device="Ensayo", DeviceId="{self.device}", Version="1.0"'
         if self.token:
             auth += f', Token="{self.token}"'
-        address = URL + path
+        address = self.origin + path
         if query:
             address += "?" + urlencode(query)
         data = json.dumps(body).encode() if body is not None else None

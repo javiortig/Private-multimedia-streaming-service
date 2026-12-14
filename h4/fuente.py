@@ -6,6 +6,7 @@ Los anuncios de pares IPv4 locales caducan en memoria y no se guardan en disco.
 """
 
 import re
+import os
 import struct
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -22,11 +23,6 @@ from xml.etree import ElementTree as ET
 
 ORIGEN = "http://fuente-h4:8080"
 TORRENT_URL = f"{ORIGEN}/release.torrent"
-TITULO = "A Trip to the Moon"
-ANIO = "1917"
-TMDB = "174695"
-EDICION = "A.Trip.to.the.Moon.1917.1080p.WEB-DL.AAC2.0.H264-LABH4"
-PELICULA = Path("/fixture", f"{EDICION}.mkv")
 CATEGORIAS = {"2000", "2040"}
 PIEZA = 256 * 1024
 INTERVALO = 30
@@ -38,6 +34,33 @@ REDES_PRIVADAS = tuple(
 
 TORZNAB = "http://torznab.com/schemas/2015/feed"
 ET.register_namespace("torznab", TORZNAB)
+
+
+@dataclass(frozen=True)
+class Pelicula:
+    """Identifica la edición aprobada y las pistas esperadas en su MKV."""
+
+    clave: str
+    titulo: str
+    anio: int
+    tmdb: int
+    nombre: str
+    alto: int
+    audio: tuple[str, ...]
+    codec: str
+    descripcion: str
+
+
+PELICULAS = {
+    "muestra": Pelicula("muestra", "A Trip to the Moon", 1917, 174695,
+                        "A.Trip.to.the.Moon.1917.1080p.WEB-DL.AAC2.0.H264-LABH4",
+                        1080, ("es", "en"), "aac", "Película sintética de H4."),
+    "sintel": Pelicula("sintel", "Sintel", 2010, 45745, "Sintel.2010.1080p.WEB-DL.DD5.1.H264-LABH5",
+                       818, ("en",), "ac3", "Sintel (2010), Blender Foundation | CC BY 3.0."),
+}
+ACTUAL = PELICULAS[os.getenv("H4_PELICULA", "muestra")]
+TITULO, ANIO, TMDB, EDICION = ACTUAL.titulo, str(ACTUAL.anio), str(ACTUAL.tmdb), ACTUAL.nombre
+PELICULA = Path("/fixture", f"{EDICION}.mkv")
 
 
 def bencode(valor):
@@ -202,7 +225,7 @@ def buscar(parametros, edicion, tracker):
     canal = ET.SubElement(rss, "channel")
     ET.SubElement(canal, "title").text = "Fuente local H4"
     ET.SubElement(canal, "link").text = f"{ORIGEN}/api"
-    ET.SubElement(canal, "description").text = "Edición sintética de ensayo"
+    ET.SubElement(canal, "description").text = ACTUAL.descripcion
     total = int(coincide(parametros))
     ET.SubElement(canal, f"{{{TORZNAB}}}response", offset=str(offset), total=str(total))
     if not total or offset or not limite:
@@ -212,10 +235,7 @@ def buscar(parametros, edicion, tracker):
     ET.SubElement(item, "title").text = EDICION
     ET.SubElement(item, "guid", isPermaLink="false").text = edicion.info_hash.hex()
     ET.SubElement(item, "link").text = TORRENT_URL
-    ET.SubElement(item, "description").text = (
-        "Película sintética de H4 con vídeo 1080p, audio en español e inglés "
-        "y subtítulos en español."
-    )
+    ET.SubElement(item, "description").text = ACTUAL.descripcion
     ET.SubElement(item, "pubDate").text = edicion.fecha
     ET.SubElement(item, "category").text = "Movies/HD"
     ET.SubElement(item, "size").text = str(edicion.tamano)

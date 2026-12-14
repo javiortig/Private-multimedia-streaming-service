@@ -16,6 +16,7 @@ El integrador mantiene [el tablero](docs/plan.md). Al delegar, anota el encargo 
 
 ## Cierre y relevo de cada hito
 
+- Usa un solo chat de coordinación por hito. Sigue en ese chat hasta cerrar el hito, incluidas las decisiones de Javier, la ejecución, la revisión y las correcciones. Al cierre, entrega el prompt para que Javier abra el chat del siguiente hito.
 - Antes de cerrar, actualiza el tablero y [el relevo vigente](docs/relevo.md). Deja la referencia en Git, las pruebas con su resultado, las decisiones que siguen vigentes, lo pendiente y el primer encargo reproducible con su criterio de aceptación.
 - Escribe en el relevo un prompt específico para el siguiente chat. Comprueba con `make relevo` que se puede recuperar, guarda el cierre en Git y **pega el prompt completo en tu respuesta final**, en un bloque de texto que Javier pueda copiar. Incluye el enlace al relevo.
 - Al entrar en un chat nuevo, lee el relevo, contrasta su estado con Git y sigue el primer encargo dentro de lo autorizado. [Procedimiento de cierre y entrada](docs/colaboracion.md#relevo-del-orquestador).

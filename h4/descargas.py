@@ -26,8 +26,10 @@ from urllib.request import ProxyHandler, Request, build_opener
 import xml.etree.ElementTree as ET
 
 
-TMDB_ID = 174695
-EDICION = "A.Trip.to.the.Moon.1917.1080p.WEB-DL.AAC2.0.H264-LABH4"
+from .fuente import ACTUAL, EDICION
+
+
+TMDB_ID = ACTUAL.tmdb
 MEDIA = "/data"
 BIBLIOTECA = f"{MEDIA}/biblioteca/peliculas"
 TORRENTS = f"{MEDIA}/torrents"
@@ -38,7 +40,7 @@ DESCARGA = "descarga-h4"
 FUENTE = "http://fuente-h4:8080"
 TRACKER = f"{FUENTE}/announce"
 CLIENTE = "qBittorrent H4"
-INDEXADOR = "Fuente sintética H4"
+INDEXADOR = "Fuente sintética H4" if ACTUAL.clave == "muestra" else "Blender Foundation H5"
 CATEGORIA = "radarr-h4"
 PERFIL = "HD-1080p"
 MIB = 1024 ** 2
@@ -232,7 +234,7 @@ def _oferta(compose):
     datos = _http_interno(compose, SEMILLA, FUENTE, consulta)
     items = ET.fromstring(datos).findall("./channel/item")
     _exigir(len(items) == 1 and items[0].findtext("title") == EDICION,
-            "Torznab no ofreció exclusivamente la edición sintética esperada.")
+            "Torznab no ofreció exclusivamente la edición esperada.")
     atributos = {attr.attrib["name"]: attr.attrib["value"] for attr in items[0].findall("{*}attr")}
     info_hash = atributos.get("infohash", "")
     _exigir(re.fullmatch(r"[a-f0-9]{40}", info_hash), "Torznab no publicó el infohash de H4.")
@@ -450,7 +452,7 @@ def verificar(configuracion, plazo=240):
     _exigir(identidad_bib == identidad_desc and identidad_bib[2] >= 2,
             "Radarr no conservó un enlace duro entre la descarga y la biblioteca.")
     _exigir(identidad_bib[3:] == identidad_semilla[3:] and identidad_bib[3] == cfg.bytes_edicion,
-            "El tamaño o SHA-256 del archivo de biblioteca difiere del original sintético.")
+            "El tamaño o SHA-256 del archivo de biblioteca difiere del original.")
     return {
         "tmdb_id": TMDB_ID,
         "radarr_movie_id": pelicula["id"],

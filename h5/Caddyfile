@@ -1,0 +1,38 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$H5_SITIO} {
+	bind {$H5_IP}
+
+	# Los paneles y la documentación de la API pertenecen al acceso local.
+	@administracion path /web /web/* /swagger /swagger/*
+	handle @administracion {
+		respond 404
+	}
+
+	@autorizados remote_ip {$H5_CLIENTES}
+	handle @autorizados {
+		# La descarga directa también debe exigir una sesión vigente.
+		@medios path_regexp medios (?i)^/(videos/|audio/|items/[^/]+/download(?:/|$))
+		handle @medios {
+			route {
+				@token_url query api_key=*
+				request_header @token_url Authorization "MediaBrowser Token=\"{query.api_key}\""
+				forward_auth jellyfin:8096 {
+					uri /Users/Me
+					header_up -Range
+				}
+				reverse_proxy jellyfin:8096
+			}
+		}
+		handle {
+			reverse_proxy jellyfin:8096
+		}
+	}
+
+	handle {
+		respond 403
+	}
+}

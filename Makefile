@@ -2,7 +2,9 @@
 # Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
 # Docker y uv para las de laboratorio y Codex para las tareas de agentes.
 
-.PHONY: iniciar probar navegador peticion-web peticion-serie precarga simular probar-coordinador probar-h3 estado-h3 parar-h3 coordinar-h3 probar-h4 estado-h4 parar-h4 comprobar-docs estado parar modelo orquestar relevo
+.PHONY: iniciar probar navegador peticion-web peticion-serie precarga simular probar-coordinador probar-h3 estado-h3 parar-h3 coordinar-h3 probar-h4 estado-h4 parar-h4 probar-h5 probar-h5-pelicula probar-h5-serie coordinar-h5 comprobar-docs estado parar modelo orquestar relevo
+
+H5_ENSAYO ?= ensayo
 
 iniciar:
 	python3 scripts/reproductor.py iniciar
@@ -55,6 +57,18 @@ estado-h4:
 
 parar-h4:
 	./scripts/laboratorio-h4 parar
+
+probar-h5: comprobar-docs
+	python3 -m h5.restauracion ensayar "$(H5_ENSAYO)"
+
+probar-h5-pelicula: comprobar-docs
+	H4_PELICULA=sintel H4_INSTANCIA=h5-sintel H4_JELLYFIN_PORT=19096 H4_SEERR_PORT=19055 H4_RADARR_PORT=19078 ./scripts/laboratorio-h4 probar
+
+probar-h5-serie: comprobar-docs
+	python3 -m h5.serie --con-pelicula
+
+coordinar-h5:
+	PYTHONUNBUFFERED=1 H3_SERIE=pioneer-one H3_INSTANCIA=h5-pioneer H3_JELLYFIN_PORT=19196 H3_SEERR_PORT=19155 H3_SONARR_PORT=19189 ./scripts/laboratorio-h3 seguir
 
 comprobar-docs:
 	python3 scripts/comprobar-docs.py
