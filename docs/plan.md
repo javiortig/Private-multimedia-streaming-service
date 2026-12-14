@@ -9,7 +9,41 @@
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Una petición nueva de película se autoaprueba desde Moonfin. El ensayo conserva las anteriores. Una petición nueva de serie se autoaprueba para la temporada elegida. `make peticion-web` y `make peticion-serie`. |
 | H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
 | H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
-| H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Pendiente de decisión del propietario | Elegir dispositivos y vía de acceso. Antes de invitar, probar HTTPS, restauración de cuentas y datos y revocación de un invitado. |
+| H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | En preparación. Piloto pendiente | Decisiones elevadas a Javier. Se propone restaurar una instancia sintética y verificarla de forma independiente. [Preparación de H5](#preparación-de-h5--14-de-diciembre-de-2026). |
+
+## Preparación de H5 · 14 de diciembre de 2026
+
+El objetivo es que un invitado pueda buscar, pedir, reproducir y reanudar en Moonfin desde los dispositivos elegidos. El ensayo de restauración usa el laboratorio sintético de H3 y puede avanzar mientras Javier decide el alcance del piloto.
+
+### Decisiones de Javier
+
+| Decisión pendiente | Recomendación | Alternativa y consecuencia |
+| --- | --- | --- |
+| Dispositivos | Moonfin web en ordenador y móvil. Probar inicio de sesión, petición, pistas y reanudación entre ambos. | Incorporar una TV si es imprescindible. Javier indica modelo y sistema para comprobar que el cliente permite pedir y reproducir y que admite la vía remota elegida. |
+| Vía de acceso | VPN privada con HTTPS para las identidades invitadas, por ejemplo Tailscale Serve. Evita publicar el servicio en Internet y requiere que los clientes elegidos puedan entrar en la red privada. | Mantener el ensayo local o evaluar una URL pública con Caddy y HTTPS. La URL pública evita instalar VPN en el cliente y exige confirmar DNS, conectividad entrante y el alcance de las rutas expuestas. [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) · [HTTPS de Caddy](https://caddyserver.com/docs/automatic-https). |
+| Primera fuente | Catálogo pequeño bajo control de Javier, con una película y una serie propias o con permiso de distribución documentado. Javier identifica la fuente, los títulos o el alcance y quién puede acceder. | Usar otra fuente con permiso documentado para el catálogo seleccionado, o mantener los medios sintéticos. El permiso de la fuente y el visto bueno para habilitarla se registran antes de configurarla. |
+
+La elección de la vía remota orienta la preparación. Javier autoriza la apertura tras las pruebas. También decide si los invitados pueden ver quién pidió un título cuando el catálogo compartido muestra la autoría.
+
+### Encargos propuestos
+
+**Implementador.** Entrega un procedimiento ejecutable de copia y restauración en su rama y worktree, con comandos de uso y evidencia privada en `.local/h5/`. Usa dos proyectos Compose nuevos, origen y destino, con volúmenes, carpetas de estado y puertos de loopback distintos de los tres laboratorios activos. Prepara el origen con la fuente sintética de H3 y mide una cuenta de invitado, una petición de temporada autoaprobada, una posición de reproducción persistida y una reserva del coordinador vinculada a Sonarr. Obtén una copia coherente con los escritores detenidos en el origen de ensayo. Incluye la configuración y las bases de Jellyfin y Seerr, el medio de prueba, el estado SQLite del coordinador y la configuración, historial y estado de cola del gestor y del cliente que correspondan a la reserva. Conserva rutas internas e identidades. Valida el inventario y los checksums y arranca el destino con sus propios montajes y dependencias locales. El destino debe arrancar desde volúmenes vacíos a partir de la copia. Guarda archivos de estado y credenciales fuera de Git. Ejecuta `make comprobar-docs` y entrega comandos, referencia Git, duración y resultado.
+
+**Revisor.** Usa la revisión entregada y un destino vacío propio. Desde una sesión nueva de Moonfin, inicia sesión con la cuenta recuperada y comprueba su identidad y permisos de invitado. Compara en Seerr el ID, autor, temporada y estado de la petición con los valores anteriores a la copia. Comprueba en Jellyfin el mismo medio y la posición persistida antes de iniciar la reproducción, y reanuda en Moonfin. Ejecuta `PRAGMA integrity_check` sobre el SQLite restaurado y compara las filas de progreso y de reserva, con sus episodios y estado. Arranca un proceso nuevo del coordinador, repite el evento de reproducción y comprueba que las órdenes nuevas son cero y que Sonarr conserva una sola captura por episodio probado. Verifica los proyectos, puertos y montajes para acreditar el aislamiento y revisa que una copia incompleta se rechaza antes de arrancar. Entrega comandos, valores antes y después, resultado de cada criterio y limitaciones. El integrador repetirá el recorrido en la rama común tras la revisión.
+
+### Comprobaciones y condiciones de apertura
+
+| Comprobación realizada | Resultado |
+| --- | --- |
+| Git y `make estado` | `main` partió de `7909bf0`, limpia y tres commits por delante de `origin/main`. Jellyfin y Seerr del laboratorio básico estaban saludables en loopback. |
+| `make estado-h3` | Jellyfin y Seerr saludables, Sonarr y los dos clientes qBittorrent activos y fuente sintética saludable. Informe de aceptación en una instancia nueva en la revisión `b640955`. [Resultados de H3](precarga.md#aceptación-con-servicios-reales). |
+| `make estado-h4` | Jellyfin y Seerr saludables. En la instancia habitual estaban detenidos Radarr, ambos qBittorrent y la fuente sintética, que figuraba con salida 255. La evidencia de autoaprobación proviene de la instancia `autoaprobacion`. [Resultados de H4](adquisicion.md#aceptación-de-la-autoaprobación). |
+| Salud de los servicios | HTTP 200 para Jellyfin y Seerr en cada uno de los tres laboratorios. |
+| `make modelo` y metadatos de la sesión | GPT-6.2 Sol, `xhigh`, en el chat y en la configuración efectiva del proyecto, el lanzador y los agentes delegados. |
+| `make comprobar-docs` y `make probar-coordinador` | Documentación básica válida en 36 archivos. Los 10 casos automatizados del coordinador pasaron con bases temporales y entradas de ensayo. |
+| `make relevo` | Recuperó el prompt completo para continuar H5. |
+
+Para abrir el piloto falta acreditar la restauración y revocación. En el ensayo de revocación, una cuenta deshabilitada y sus sesiones previas deben perder acceso a reproducción y peticiones. Otro invitado debe seguir funcionando, y se verifica también la retirada del permiso de red si se usa VPN. Tras la autorización de la fuente, falta probar desde Moonfin una película y una serie, con autoaprobación, cola, disponibilidad, pistas y reserva de disco. Falta verificar HTTPS y el recorrido de invitado desde una red externa con los dispositivos elegidos, y comprobar que las interfaces de administración quedan restringidas. Hay que acordar quién supervisa el coordinador y qué se hace si falla. La prueba externa requiere autorización para habilitar la vía de ensayo. Javier decide la apertura a invitados con esos resultados.
 
 ## Encargos y entregas del 12 de diciembre de 2026
 

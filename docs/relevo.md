@@ -2,13 +2,15 @@
 
 ## Abrir el proyecto
 
-El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa carpeta en Codex o ejecuta `make orquestar` desde ella. Usa GPT‑6.2 Sol con esfuerzo `xhigh` para el orquestador, el implementador y el revisor. `make modelo` comprueba la configuración efectiva. Javier mantiene el control de las prioridades, la apertura remota, las fuentes y el gasto.
+El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa carpeta en Codex o ejecuta `make orquestar` desde ella. Usa GPT‑6.2 Sol con esfuerzo `xhigh` para el orquestador, el implementador y el revisor. `make modelo` comprueba la configuración efectiva del proyecto. Contrasta también el modelo y el esfuerzo del chat. Javier mantiene el control de las prioridades, la apertura remota, las fuentes y el gasto.
 
 ## Estado al cierre
 
-**H3 y H4 aceptados en el laboratorio.** H3 quedó acreditado en `b640955` desde una instancia nueva. E1 arrancó después de la autoaprobación de T1. Ana activó E3 al 10 % y un proceso nuevo confirmó la captura sin duplicarla. La ventana conjunta con Luis añadió E6 y dejó fuera T2. H4 acreditó petición autoaprobada, descarga e importación de película. Consulta el [resultado de H3](precarga.md#aceptación-con-servicios-reales) y el [resultado de H4](adquisicion.md#aceptación-de-la-autoaprobación).
+**Preparación de H5 registrada el 14 de diciembre de 2026.** El piloto sigue pendiente. La sesión partió de `7909bf0` en `main` y usó GPT‑6.2 Sol con `xhigh`. Pasaron `make estado`, `make estado-h3`, `make estado-h4`, `make modelo`, `make comprobar-docs` y los 10 casos de `make probar-coordinador`. Jellyfin y Seerr dieron HTTP 200 en los tres laboratorios. En H3 seguían activos Sonarr, la fuente sintética y ambos qBittorrent. En H4, Radarr, ambos qBittorrent y la fuente de la instancia habitual estaban detenidos. El [tablero de H5](plan.md#preparación-de-h5--14-de-diciembre-de-2026) recoge la comprobación, los encargos propuestos, las decisiones elevadas y las condiciones para abrir el piloto. La restauración y la revocación están pendientes de ensayo.
 
-La aceptación deja evidencia privada en `.local/h3/aceptacion/evidencia.json` y `.local/h4/aceptacion/evidencia.json`. En este equipo se conserva el informe H3 de primera ejecución en `.local/h3/validacion/evidencia.json`. En otra máquina, usa los resúmenes versionados y ejecuta los comandos de aceptación para esa instalación.
+**H3 y H4 siguen aceptados en el laboratorio con fuentes sintéticas.** H3 quedó acreditado en `b640955` desde una instancia nueva. E1 arrancó después de la autoaprobación de T1. Ana activó E3 al 10 % y un proceso nuevo confirmó la captura sin duplicarla. La ventana conjunta con Luis añadió E6 y dejó fuera T2. H4 acreditó petición autoaprobada, descarga e importación de película. Consulta el [resultado de H3](precarga.md#aceptación-con-servicios-reales) y el [resultado de H4](adquisicion.md#aceptación-de-la-autoaprobación).
+
+La evidencia privada de primera ejecución de H3 está en `.local/h3/validacion/evidencia.json`. La prueba de autoaprobación de H4 está en `.local/h4/autoaprobacion/evidencia.json`. Los informes de `aceptacion` conservan la repetición de H3 y la petición previa de H4 que se aprobó manualmente. En otra máquina, usa los resúmenes versionados y repite la aceptación en instancias de ensayo nuevas.
 
 ## Dónde está el contexto
 
@@ -17,7 +19,8 @@ La aceptación deja evidencia privada en `.local/h3/aceptacion/evidencia.json` y
 | Alcance aprobado, estado de los hitos y decisiones del propietario | [Tablero](plan.md) y [contrato del servidor](arquitectura.md) |
 | Trabajo del implementador, del revisor y del integrador | [Guía de colaboración](colaboracion.md) y el historial de Git |
 | Regla de tres episodios, evidencia y límites de Sonarr | [Precarga](precarga.md), `make probar-h3` y `make probar-coordinador` |
-| Prueba de adquisición de película y sus datos | [Adquisición](adquisicion.md) y `.local/h4/aceptacion/evidencia.json` tras un ensayo completado |
+| Prueba de adquisición y autoaprobación de película | [Adquisición](adquisicion.md) y `.local/h4/autoaprobacion/evidencia.json` |
+| Decisiones, encargos y condiciones de apertura del piloto | [Preparación de H5](plan.md#preparación-de-h5--14-de-diciembre-de-2026) |
 | Comprobaciones de documentación | `make comprobar-docs` y [criterio de revisión](colaboracion.md#documentación-en-cada-cambio) |
 
 El laboratorio básico usa Moonfin en 18096 y Seerr en 15055. La instancia H3 habitual usa Moonfin en 18596, Seerr en 18555 y Sonarr en 18589. H4 usa Moonfin en 18496, Seerr en 18455 y Radarr en 18478. Consulta su estado con `make estado`, `make estado-h3` y `make estado-h4`. Cada instancia guarda sus credenciales por separado dentro de `.local/`. El remoto de GitHub es público. Publica cuando Javier lo encargue y mantén fuera de Git las credenciales y trazas locales.
@@ -27,21 +30,23 @@ El laboratorio básico usa Moonfin en 18096 y Seerr en 15055. La instancia H3 ha
 - Los invitados buscan, piden y reproducen en Moonfin. Seerr aprueba automáticamente las nuevas solicitudes de películas y temporadas para las cuentas privadas. Jellyfin sirve la biblioteca.
 - Para series, el coordinador autorizado tiene una ventana de tres posiciones, umbral inclusivo del 10 %, unión de espectadores y exclusión de episodios disponibles, en cola, sin emitir o de temporadas sin aprobar. La simulación y el ensayo de adquisición de película son recorridos distintos.
 - En H3 el coordinador es la única vía automática de captura. Seerr conserva la autoaprobación y Sonarr mantiene la cola y la importación. La prueba usa una serie y una fuente sintética. Para el piloto hay que ampliar el catálogo, configurar la fuente que elija Javier y decidir cómo supervisar el proceso.
-- Antes de abrir H5, Javier debe decidir los dispositivos, el acceso y la fuente autorizada. El piloto requiere una prueba de restauración y revocación de invitado.
+- Javier tiene pendientes los dispositivos, la vía remota y la primera fuente. Se propusieron ordenador y móvil, VPN privada con HTTPS y un catálogo bajo su control. La TV depende del modelo y sistema. Registra la autorización de Javier antes de habilitar una fuente nueva o abrir acceso remoto.
 - Los agentes entregan el cambio, la prueba reproducible, los resultados y lo pendiente. El integrador conserva los criterios, las decisiones y las pruebas en Git para que una sesión nueva pueda retomar el trabajo con los archivos pertinentes.
 
 ## Primer encargo técnico pendiente
 
-Para preparar H5, presenta a Javier las decisiones sobre dispositivos, acceso remoto y primera fuente autorizada. Mientras toma esas decisiones, el primer encargo técnico reproducible es una copia y restauración en otro proyecto Compose. Debe recuperar una cuenta invitada, una petición y su estado, el progreso de reproducción y el registro SQLite del coordinador. El revisor valida esos resultados en la instancia restaurada sin cambiar los datos del laboratorio activo.
+Ejecuta el encargo de copia y restauración de H3 sintético del [tablero](plan.md#encargos-propuestos), mientras Javier decide el alcance del piloto. Usa un origen desechable y restaura en un proyecto Compose vacío con volúmenes, carpeta de estado y puertos de loopback propios. El revisor debe recuperar una cuenta invitada, la misma petición y su estado, el punto de reanudación y las reservas SQLite. Debe arrancar un proceso nuevo con el estado restaurado y acreditar que al repetir el evento el coordinador emite cero órdenes nuevas y Sonarr conserva una captura por episodio probado. El revisor ejecuta su prueba en un destino nuevo. El integrador repite el recorrido después de integrar y guarda el resultado.
 
-Después, prueba una película y una serie con la fuente que Javier haya elegido. Conserva el flujo de una sola aplicación, la reserva de disco y la distinción entre petición aprobada, cola y disponibilidad. La exposición remota queda para cuando estén validados el acceso desde los dispositivos elegidos y la revocación del invitado.
+Completa el ensayo local de revocación y conserva sus resultados. Con la autorización de Javier para la fuente, prueba una película y una serie en Moonfin, incluida la reserva de disco. La comprobación de HTTPS desde los dispositivos elegidos y una red exterior requiere autorización para habilitar la vía de ensayo. Javier decide después si se abre el piloto a invitados.
 
 ## Prompt para el siguiente chat
 
 ```text
-Asume la coordinación técnica de /home/javier/proyectos/multimedia-privado con Javier como propietario. Trabaja con GPT-6.2 Sol y razonamiento xhigh. Lee AGENTS.md, docs/relevo.md y docs/plan.md. Verifica la rama, los laboratorios y el modelo con make estado, make estado-h3, make estado-h4 y make modelo.
+Retoma la coordinación de H5 en /home/javier/proyectos/multimedia-privado con Javier como propietario. Usa GPT-6.2 Sol y razonamiento xhigh. Lee AGENTS.md, docs/relevo.md y la preparación de H5 en docs/plan.md. Contrasta la rama, los laboratorios y el modelo con make estado, make estado-h3, make estado-h4 y make modelo, y comprueba el modelo del chat.
 
-H3 y H4 ya están aceptados en el laboratorio con fuentes sintéticas. Prepara H5 con Javier. Presenta las decisiones sobre dispositivos, acceso remoto y primera fuente autorizada. Propón el encargo del implementador y la prueba del revisor para restaurar en una instancia aislada una cuenta invitada, una petición, el progreso de reproducción y el estado del coordinador. Pide la decisión de Javier antes de habilitar una fuente nueva o abrir el acceso remoto. Registra las pruebas y qué falta para abrir el piloto.
+H3 y H4 están aceptados con fuentes sintéticas. Implementa y revisa el ensayo de restauración descrito en el tablero. Parte de un origen H3 de ensayo y restaura la copia en un proyecto Compose vacío, con puertos de loopback, volúmenes y rutas propios. Comprueba con servicios reales y una sesión nueva de Moonfin que el invitado conserva su identidad y permisos, la misma petición con su estado y el punto de reanudación. Comprueba la integridad y las reservas SQLite y acredita cero órdenes nuevas al repetir el evento tras reiniciar el coordinador. Haz la revisión en un destino nuevo y registra la prueba de revocación y sus resultados.
 
-Al cerrar el hito, actualiza el tablero y el relevo, verifica el prompt con make relevo y pega su texto completo en tu respuesta final para que Javier pueda abrir el chat siguiente.
+Recoge o confirma con Javier los dispositivos, la vía remota y la primera fuente. Antes de habilitar una fuente nueva o abrir acceso remoto, registra su autorización expresa. Completa con las autorizaciones pertinentes el ensayo de una película y una serie y la comprobación de HTTPS y revocación desde los dispositivos elegidos. Lleva a Javier la decisión de abrir el piloto con los resultados y lo pendiente.
+
+Al cerrar H5, actualiza docs/plan.md y docs/relevo.md, guarda el cierre en Git, verifica el prompt con make relevo y pega su texto completo en la respuesta final.
 ```
