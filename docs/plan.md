@@ -9,7 +9,7 @@
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Una petición nueva de película se autoaprueba desde Moonfin. El ensayo conserva las anteriores. Una petición nueva de serie se autoaprueba para la temporada elegida. `make peticion-web` y `make peticion-serie`. |
 | H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
 | H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
-| H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Ensayo técnico aceptado. Decisión de apertura pendiente | Restauración, adquisición, reanudación entre móvil y ordenador y revocación por Tailscale verificados. Javier decide con quién abrir el piloto. [Pruebas de H5](#ejecución-de-h5). |
+| H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Cerrado el 15 de diciembre de 2026 con el ensayo privado validado | Restauración, adquisición, reanudación entre móvil y ordenador y revocación por Tailscale verificadas. Javier mantiene el ensayo limitado a sus dos dispositivos. [Pruebas de H5](#ejecución-de-h5). |
 
 ## Preparación de H5 · 14 de diciembre de 2026
 
@@ -19,13 +19,14 @@ El objetivo es que un invitado pueda buscar, pedir, reproducir y reanudar en Moo
 
 | Decisión | Estado | Efecto para el piloto |
 | --- | --- | --- |
-| Dispositivos | Javier eligió ordenador y móvil. | Probar en Moonfin web inicio de sesión, búsqueda, petición, pistas y reanudación entre ambos dispositivos. |
+| Dispositivos | Javier eligió ordenador y móvil. | Probar Moonfin en el móvil y en el navegador del ordenador, con reanudación entre ambos. |
 | Vía de acceso | Javier pidió la misma arquitectura para piloto y versión final y autorizó el ensayo privado con Tailscale y Caddy para HTTPS. | Limitar el ensayo al ordenador y móvil de Javier y a una cuenta invitada de prueba. Verificar que Moonfin solo responde a los dispositivos habilitados y comprobar reproducción, peticiones, reanudación y revocación. [Caddy en Tailscale](https://tailscale.com/docs/integrations/web-servers/caddy/caddy-certificates). |
 | Fuentes | Javier autorizó las fuentes gratuitas y pidió priorizar las que tengan un catálogo amplio. | Priorizar colecciones de películas y series con archivos descargables. El ensayo acreditó ediciones de Blender Foundation e Internet Archive. Incorporar por edición con permiso verificado y correspondencia en los catálogos de Moonfin. [Fuentes candidatas](#fuentes-gratuitas-para-h5). |
+| Cierre | Javier eligió cerrar H5 con el ensayo privado validado. | Se conserva el acceso de ensayo en sus dos dispositivos. Cualquier invitación nueva queda para una decisión posterior de Javier. |
 
 Tailscale cifra el tráfico entre los dispositivos y el servidor y evita publicar Moonfin en Internet. El proveedor declara que recoge determinados metadatos de conexión. El certificado público del nombre `.ts.net` deja ese nombre en el registro público de certificados, por lo que se propone un nombre neutro. El túnel entre invitados y servidor no cambia cómo contacta el servidor con las fuentes externas. El plan Personal admite hasta seis usuarios según la tarifa consultada. Si Javier prefiere prescindir de un proveedor de coordinación, queda como alternativa WireGuard gestionado por el proyecto, sujeto a comprobar conectividad entrante y gestionar las claves. [Privacidad de Tailscale](https://tailscale.com/legal/privacy-policy) · [Certificados HTTPS](https://tailscale.com/docs/how-to/set-up-https-certificates) · [Planes](https://tailscale.com/pricing) · [WireGuard](https://www.wireguard.com/quickstart/).
 
-Javier autorizó la búsqueda y el ensayo de fuentes gratuitas y la habilitación de la vía remota de prueba. La apertura a invitados queda para su decisión al cierre. También decide si los invitados pueden ver quién pidió un título cuando el catálogo compartido muestra la autoría.
+Javier autorizó la búsqueda, el ensayo de fuentes gratuitas y la vía remota de prueba. Mantiene el ensayo privado después del cierre. La apertura a invitados y la visibilidad de la autoría en el catálogo compartido siguen bajo su control.
 
 ### Fuentes gratuitas para H5
 
@@ -98,7 +99,11 @@ El criterio de apertura incluye restauración y revocación, una película y una
 | Revocación de dispositivo | La entrada HTTPS respondió HTTP 200 desde el ordenador admitido, HTTP 403 al retirarlo de Caddy y HTTP 200 tras volver a admitirlo. El móvil conservó su autorización durante ese cambio. `.local/h5/tls/revocacion-dispositivo.json`. |
 | Revocación de invitada por HTTPS | Antes de deshabilitar a Ana, la reproducción devolvía HTTP 206 y su petición HTTP 200. Caddy y Jellyfin devolvieron HTTP 401 a la sesión, la reproducción y el envío de peticiones con el token anterior, y HTTP 403 al inicio de sesión con la cuenta deshabilitada. Al rehabilitarla, un inicio nuevo devolvió HTTP 200 y el token anterior siguió devolviendo HTTP 401. `.local/h5/tls/revocacion-invitada-remota.json`. |
 
-`make coordinar-h5` permite supervisar el coordinador desde una terminal. Si sale con error o deja de consultar, el integrador revisa Jellyfin, Seerr y la cola de Sonarr antes de reiniciar el proceso con la misma base SQLite. El ensayo queda activo para los dos dispositivos de Javier mientras él decide la apertura del piloto.
+### Cierre de H5
+
+El 15 de diciembre de 2026 Javier eligió cerrar H5 con el ensayo privado validado. Las pruebas remotas quedaron registradas en `d6d7125`. Al cerrar, Jellyfin, Seerr, Sonarr, Radarr, las fuentes privadas y qBittorrent estaban activos. Tailscale y Caddy sirvieron el endpoint HTTPS desde el ordenador autorizado. El coordinador estaba activo con `make coordinar-h5`. Si deja de consultar, el integrador revisa Jellyfin, Seerr y la cola de Sonarr antes de reiniciarlo con la misma base SQLite.
+
+El siguiente encargo propuesto es preparar una ampliación del catálogo priorizando colecciones amplias de películas y series. La primera entrega verificará permisos por edición y correspondencia con los gestores desde una instancia de ensayo. Javier conserva el control de las invitaciones, las fuentes y el alcance del piloto. [Relevo](relevo.md).
 
 ## Encargos y entregas del 12 de diciembre de 2026
 
