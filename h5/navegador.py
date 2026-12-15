@@ -4,10 +4,12 @@
 # ///
 """Prueba las adquisiciones de H5 en el navegador de un invitado.
 
-Usa el Moonfin local de H5 y las credenciales ya preparadas. Comprueba
-fotogramas y progreso de Sintel y Pioneer One en dos tamaños de ventana.
+Usa las credenciales de H5 y comprueba fotogramas y progreso de Sintel y
+Pioneer One en dos tamaños de ventana. Con --remoto, usa HTTPS y el
+cliente Tailscale temporal del ordenador a través de su SOCKS5 local.
 """
 
+import argparse
 import json
 from pathlib import Path
 import re
@@ -17,8 +19,9 @@ from playwright.sync_api import Error as BrowserError, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tests"))
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
+from h5.remoto import estado
 from moonfin_browser import guest_session
 
 
@@ -62,11 +65,26 @@ def reproducir(page, *, subtitulos=False):
 
 def main():
     """Abre un contexto nuevo por prueba para evitar compartir el estado del navegador."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--remoto", action="store_true", help="usa el cliente temporal de Tailscale del ordenador")
+    args = parser.parse_args()
+    origen = ORIGEN
+    opciones = {}
+    if args.remoto:
+        nodo = estado()
+        nombre = nodo["Self"]["DNSName"].rstrip(".")
+        if nodo["BackendState"] != "Running" or nombre not in (nodo.get("CertDomains") or []):
+            raise RuntimeError("H5 remoto necesita un nodo asociado y con certificados HTTPS habilitados.")
+        origen = f"https://{nombre}"
+        opciones = {
+            "proxy": {"server": "socks5://127.0.0.1:19081"},
+            "firefox_user_prefs": {"network.proxy.socks_remote_dns": True},
+        }
     ruta = ROOT / ".local/h3/h5-pioneer/cuentas.json"
     if ruta.stat().st_mode & 0o077:
         raise RuntimeError("Las credenciales de H5 deben tener permisos privados.")
     clave = json.loads(ruta.read_text())["ana"]
-    with sync_playwright() as pw, pw.firefox.launch() as browser:
+    with sync_playwright() as pw, pw.firefox.launch(**opciones) as browser:
         for dispositivo, viewport in VENTANAS.items():
             for biblioteca, titulo in (("Películas", "Sintel"), ("Series", "Pioneer One")):
                 context = browser.new_context(locale="es-ES", viewport=viewport)
@@ -74,7 +92,7 @@ def main():
                     page = context.new_page()
                     page.set_default_timeout(30_000)
                     print(f"{dispositivo}: abriendo {titulo}.", flush=True)
-                    with guest_session(page, ORIGEN, "ana", clave):
+                    with guest_session(page, origen, "ana", clave):
                         print(f"{dispositivo}: sesión de invitada iniciada.", flush=True)
                         abrir(page, biblioteca, titulo)
                         print(f"{dispositivo}: ficha de {titulo} abierta.", flush=True)

@@ -37,7 +37,7 @@ El laboratorio básico usa Moonfin en 18096 y Seerr en 15055. La instancia H3 ha
 
 ## Primer encargo técnico pendiente
 
-Termina H5 en el mismo chat. El móvil de Javier ya está autorizado en Caddy. Cuando se conecte el ordenador, limita Caddy a ambos dispositivos. Verifica desde una red exterior HTTPS, búsqueda, petición, reproducción y reanudación. Retira el permiso de red de un dispositivo de ensayo y comprueba la revocación de la sesión invitada. Registra el resultado y lleva a Javier la decisión de apertura.
+Termina H5 en el mismo chat. El móvil de Javier ya está autorizado en Caddy. El cliente temporal `ordenador-h5` debe asociarse a la misma cuenta. Una vez conectado, incorpora ambos dispositivos a Caddy y ejecuta `uv run h5/navegador.py --remoto` desde el ordenador. Verifica desde una red exterior HTTPS, búsqueda, petición, reproducción y reanudación. Retira el permiso de red de un dispositivo de ensayo y comprueba la revocación de la sesión invitada. Registra el resultado y lleva a Javier la decisión de apertura.
 
 El integrador sustituye este borrador por el prompt definitivo al cerrar H5. La coordinación de H5 continúa en su chat actual.
 
