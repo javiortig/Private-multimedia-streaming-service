@@ -30,14 +30,15 @@ def abrir(page, biblioteca, titulo):
     """Abre desde su biblioteca la ficha concreta de un título de H5."""
     skip = page.get_by_role("button", name="Omitir la configuración", exact=True)
     link = page.get_by_role("button", name=re.compile(rf"^(?:{biblioteca.upper()} )?{biblioteca}$"))
-    ficha = page.get_by_role("button", name=re.compile(rf"^{titulo}(?: \d{{4}})?$", re.I))
+    # Las series pueden anteponer el número de episodios sin ver al título.
+    nombre = re.compile(rf"^(?:\d+\s+)?{re.escape(titulo)}(?:\s|$)", re.I)
+    ficha = page.get_by_role("button", name=nombre)
     skip.or_(link).or_(ficha).first.wait_for()
     if skip.is_visible():
         skip.click()
     link.or_(ficha).first.wait_for()
     if not ficha.first.is_visible() and link.first.is_visible():
-        link.first.click()
-    # La ficha reciente aparece como botón en Moonfin.
+        link.first.evaluate("control => control.click()")
     ficha.first.evaluate("control => control.click()")
 
 
