@@ -2,7 +2,7 @@
 
 ## Abrir el proyecto
 
-El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa carpeta en Codex o ejecuta `make orquestar` desde ella. Usa GPT‑6.2 Sol con esfuerzo `xhigh` para el orquestador, el implementador y el revisor. `make modelo` comprueba la configuración efectiva del proyecto. Contrasta también el modelo y el esfuerzo del chat. Javier mantiene el control de las prioridades, la apertura remota, las fuentes y el gasto.
+El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa carpeta en Claude Code o ejecuta `make orquestar` desde ella. Usa Claude Opus 5.5 con esfuerzo `xhigh` para el orquestador, el implementador y el revisor, y el perfil `lector` en Sonnet 5.5 para lecturas ligeras. `make modelo` comprueba la política, los perfiles y el modelo que resuelve el proyecto. Contrasta también el modelo y el esfuerzo del chat con `/status` o con los datos de la sesión. Javier mantiene el control de las prioridades, la apertura remota, las fuentes y el gasto.
 
 ## Estado al cierre
 
@@ -45,7 +45,7 @@ Javier ha pedido que otro agente retome la coordinación. El encargo pendiente e
 ## Prompt para el siguiente chat
 
 ```text
-Retoma la coordinación de H6, Adquisición de contenido, en /home/javier/proyectos/multimedia-privado. Javier es el propietario. Usa GPT-6.2 Sol con razonamiento xhigh y comprueba el selector de tu chat y make modelo. Lee AGENTS.md, docs/relevo.md, el apartado H6 de docs/plan.md, docs/h6.md y docs/arquitectura.md.
+Retoma la coordinación de H6, Adquisición de contenido, en /home/javier/proyectos/multimedia-privado. Javier es el propietario. Usa Claude Opus 5.5 con esfuerzo xhigh, comprueba con /status o con los datos de la sesión que tu chat corre así y ejecuta make modelo. Lee AGENTS.md, docs/relevo.md, el apartado H6 de docs/plan.md, docs/h6.md y docs/arquitectura.md.
 
 Contrasta Git y la evidencia de .local/h6/revision/evidencia.json. La aceptación en Firefox ya pasó desde gestores vacíos y con dos invitados. Sintel se importó por HTTPS con Radarr, y los seis episodios de T1 de Pioneer One por BitTorrent con Sonarr. Seerr autoaprobó las peticiones. El reinicio recuperó una sola adquisición, los seis episodios conservaron enlaces duros y se comprobó la ventana de tres al 10 %. El portal conservó una petición sin ficha y la solicitud inicial de Sintel avanzó cuando se añadió su edición. La repetición sintética y Prowlarr también tienen evidencia local. Usa esas pruebas como punto de partida y repite únicamente lo que haga falta para resolver una incidencia.
 

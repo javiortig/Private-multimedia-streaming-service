@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Abre Codex con el modelo y el esfuerzo de razonamiento del proyecto.
+"""Abre Claude Code con el modelo y el esfuerzo acordados para el proyecto.
 
-Lee la política de `.codex/config.toml` y los perfiles locales. Con
-`--comprobar`, imprime la configuración efectiva de sesiones efímeras
-sin enviar un encargo al modelo. En uso interactivo inicia Codex en el repo.
+Lee la política de `.claude/settings.json` y los perfiles de `.claude/agents/`.
+Sin argumentos, abre `claude` en el repositorio con ese modelo y ese esfuerzo.
+Con `--comprobar`, valida los perfiles, busca ajustes o variables de entorno
+que impongan otros valores y arranca una sesión efímera sin herramientas para
+leer el modelo que resuelve Claude Code desde la carpeta. Esa sesión envía una
+petición mínima cuando la CLI tiene la sesión iniciada. Termina con un código
+distinto de cero si algún valor efectivo difiere de la política.
 """
 import argparse
 import json
@@ -11,103 +15,147 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / ".codex" / "config.toml"
+SETTINGS = ROOT / ".claude" / "settings.json"
+LOCAL_SETTINGS = ROOT / ".claude" / "settings.local.json"
+USER_SETTINGS = Path.home() / ".claude" / "settings.json"
+AGENTS = ROOT / ".claude" / "agents"
+# El lector es la única excepción acordada con Javier el 15 de diciembre de 2026:
+# un perfil de solo lectura en Sonnet para búsquedas y resúmenes.
+EXCEPTIONS = {"lector": ("claude-sonnet-5-5", "medium")}
+READ_ONLY_TOOLS = {"Read", "Grep", "Glob"}
+# Variables que Claude Code antepone a los archivos de ajustes.
+OVERRIDES = ("ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_SUBAGENT_MODEL",
+             "CLAUDE_CODE_SUBAGENT_EFFORT", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE")
 
 
-def overrides(model, effort):
-    """Devuelve los argumentos de Codex para fijar modelo y esfuerzo en ambos niveles."""
-    values = {"model": model, "model_reasoning_effort": effort,
-              "agents.default_subagent_model": model,
-              "agents.default_subagent_reasoning_effort": effort}
-    return [arg for key, value in values.items() for arg in ("-c", f"{key}={json.dumps(value)}")]
-
-
-def verify(options, model, effort, native=False):
-    """Verifica el modelo y el esfuerzo resueltos por el servidor local de Codex.
-
-    `options` son opciones de la CLI previas a `app-server`. En modo `native`
-    comprueba la capa del proyecto y omite la sesión si la capa está inactiva.
-    Imprime el resultado, cierra el servidor y lanza RuntimeError si la
-    configuración efectiva difiere de la acordada.
-    """
-    proc = subprocess.Popen(["codex", *options, "--strict-config", "app-server"], cwd=ROOT,
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    number = 0
-
-    def call(method, params):
-        """Envía un método JSON-RPC y devuelve el resultado con el ID correspondiente."""
-        nonlocal number
-        number += 1
-        print(json.dumps({"id": number, "method": method, "params": params}), file=proc.stdin, flush=True)
-        for line in proc.stdout:
-            response = json.loads(line)
-            if response.get("id") == number:
-                if "error" in response:
-                    raise RuntimeError(f"Codex rechazó {method}: {response['error']['message']}")
-                return response["result"]
-        raise RuntimeError(f"Codex cerró la conexión durante {method}.")
-
+def load_json(path):
+    """Devuelve el JSON de `path`, o un diccionario vacío si el archivo no existe."""
     try:
-        call("initialize", {"clientInfo": {"name": "multimedia_control", "version": "1.0"},
-                            "capabilities": {"experimentalApi": True}})
-        print('{"method":"initialized"}', file=proc.stdin, flush=True)
-        resolved = call("config/read", {"cwd": str(ROOT), "includeLayers": True})
-        layer = next((x for x in resolved["layers"] if x["name"].get("dotCodexFolder") == str(ROOT / ".codex")), {})
-        if native:
-            active = bool(layer and not layer.get("disabledReason"))
-            config = resolved["config"]
-            native_model, native_effort = config.get("model"), config.get("model_reasoning_effort")
-            print(f"Al abrir esta carpeta sin el lanzador: {native_model} / {native_effort}")
-            if not active:
-                print("Capa del proyecto inactiva. El lanzador pasa los ajustes explícitamente.")
-                return
-            if (native_model, native_effort) != (model, effort):
-                raise RuntimeError("La capa nativa del proyecto resuelve otro modelo o esfuerzo.")
-        defaults = resolved["config"].get("agents") or {}
-        if (defaults.get("default_subagent_model"), defaults.get("default_subagent_reasoning_effort")) != (model, effort):
-            raise RuntimeError("Los valores efectivos de los subagentes difieren de los acordados.")
-        session = call("thread/start", {"cwd": str(ROOT), "ephemeral": True})
-        if (session["model"], session["reasoningEffort"]) != (model, effort):
-            raise RuntimeError(f"El orquestador resolvió {session['model']} / {session['reasoningEffort']}.")
-        origen = "desde el proyecto" if native else "desde el lanzador"
-        print(f"Sesión efímera {origen}: {model} / {effort}")
-        if native:
-            print(f"Valores efectivos para agentes delegados: {model} / {effort}")
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
+def policy():
+    """Lee el modelo y el esfuerzo del proyecto.
+
+    Lanza RuntimeError si falta alguno o si `modelSettings` asigna a ese modelo
+    un esfuerzo distinto del valor general del archivo.
+    """
+    settings = load_json(SETTINGS)
+    model, effort = settings.get("model"), settings.get("effortLevel")
+    if not model or not effort:
+        raise RuntimeError(f"{SETTINGS.relative_to(ROOT)} debe fijar model y effortLevel.")
+    saved = (settings.get("modelSettings") or {}).get(model, {}).get("effortLevel", effort)
+    if saved != effort:
+        raise RuntimeError(f"modelSettings asigna {saved} a {model}, no {effort}.")
+    return model, effort
+
+
+def frontmatter(path):
+    """Devuelve los campos de la cabecera YAML simple de un perfil de agente.
+
+    Admite pares `clave: valor` en una línea, que es el formato de los perfiles
+    del proyecto. Lanza RuntimeError si el archivo no abre con `---`.
+    """
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        raise RuntimeError(f"{path.name} no tiene cabecera YAML.")
+    fields = {}
+    for line in lines[1:lines.index("---", 1)]:
+        key, _, value = line.partition(":")
+        fields[key.strip()] = value.strip()
+    return fields
+
+
+def check_agents(model, effort):
+    """Comprueba modelo, esfuerzo y herramientas de cada perfil y devuelve sus nombres."""
+    names = []
+    for path in sorted(AGENTS.glob("*.md")):
+        fields = frontmatter(path)
+        name = fields.get("name", path.stem)
+        expected = EXCEPTIONS.get(name, (model, effort))
+        found = (fields.get("model"), fields.get("effort"))
+        if found != expected:
+            raise RuntimeError(f"El perfil {path.name} declara {found[0]} / {found[1]}, no {expected[0]} / {expected[1]}.")
+        if name in EXCEPTIONS:
+            tools = {tool.strip() for tool in fields.get("tools", "").split(",") if tool.strip()}
+            if not tools or not tools <= READ_ONLY_TOOLS:
+                raise RuntimeError(f"El perfil {path.name} debe limitarse a {', '.join(sorted(READ_ONLY_TOOLS))}.")
+        print(f"Perfil {name}: {expected[0]} / {expected[1]}")
+        names.append(name)
+    if not names:
+        raise RuntimeError("No hay perfiles en .claude/agents/.")
+    return names
+
+
+def check_overrides(model, effort):
+    """Falla si una variable o el ajuste local imponen otros valores; avisa del ajuste de usuario."""
+    for name in OVERRIDES:
+        if os.environ.get(name):
+            raise RuntimeError(f"La variable {name} está definida y puede imponer otro modelo o esfuerzo.")
+    local = load_json(LOCAL_SETTINGS)
+    local_effort = (local.get("modelSettings") or {}).get(model, {}).get("effortLevel", local.get("effortLevel"))
+    if local.get("model", model) != model or local_effort not in (None, effort):
+        raise RuntimeError(".claude/settings.local.json impone otro modelo o esfuerzo.")
+    user = load_json(USER_SETTINGS)
+    user_effort = (user.get("modelSettings") or {}).get(model, {}).get("effortLevel")
+    if user_effort not in (None, effort):
+        print(f"Aviso: ~/.claude/settings.json guarda {user_effort} para {model}. Comprueba /status en el chat.")
+
+
+def check_session(model, agents):
+    """Arranca una sesión efímera sin herramientas y compara el modelo resuelto.
+
+    Lee el evento de inicio, que Claude Code emite antes de llamar al modelo.
+    Si la CLI tiene la sesión iniciada, el resultado también indica qué modelo
+    respondió. Lanza RuntimeError si el modelo o los perfiles difieren.
+    """
+    args = ["claude", "-p", "--output-format", "stream-json", "--verbose", "--tools", "",
+            "--no-session-persistence", "--max-turns", "1", "Responde solo: OK"]
+    run = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True,
+                         text=True, timeout=180)
+    events = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), None)
+    if init is None:
+        raise RuntimeError(f"Claude Code no inició la sesión: {run.stderr.strip()[:300]}")
+    if init.get("model") != model:
+        raise RuntimeError(f"La sesión desde la carpeta resolvió {init.get('model')}, no {model}.")
+    missing = sorted(set(agents) - set(init.get("agents") or ()))
+    if missing:
+        raise RuntimeError(f"La sesión no cargó los perfiles {', '.join(missing)}.")
+    print(f"Sesión efímera desde el proyecto: {init['model']}, con {', '.join(agents)}")
+    result = next((e for e in events if e.get("type") == "result"), {})
+    served = sorted((result.get("modelUsage") or {}).keys())
+    if served:
+        if model not in served:
+            raise RuntimeError(f"Respondió {', '.join(served)}, no {model}.")
+        print(f"Modelo que respondió: {', '.join(served)}")
+    else:
+        print(f"Sin respuesta del modelo: {(result.get('result') or 'sin resultado')[:120]}")
 
 
 def main():
     """Valida la política y ejecuta la comprobación o abre el cliente interactivo."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--comprobar", action="store_true", help="verificar con el servidor local de Codex")
+    parser.add_argument("--comprobar", action="store_true", help="comprobar la configuración efectiva")
     args = parser.parse_args()
-    with CONFIG.open("rb") as f:
-        policy = tomllib.load(f)
-    model, effort = policy["model"], policy["model_reasoning_effort"]
-    defaults = policy["agents"]
-    if (defaults["default_subagent_model"], defaults["default_subagent_reasoning_effort"]) != (model, effort):
-        raise RuntimeError("La configuración de los subagentes difiere de la del orquestador.")
-    for path in sorted((ROOT / ".codex" / "agents").glob("*.toml")):
-        with path.open("rb") as f:
-            role = tomllib.load(f)
-        if (role.get("model"), role.get("model_reasoning_effort")) != (model, effort):
-            raise RuntimeError(f"El perfil {path.name} tiene otro modelo o esfuerzo.")
-    options = overrides(model, effort)
+    model, effort = policy()
+    print(f"Política del proyecto: {model} / {effort}")
+    agents = check_agents(model, effort)
     if args.comprobar:
-        verify([], model, effort, native=True)
-        verify(options, model, effort)
+        check_overrides(model, effort)
+        check_session(model, agents)
+        print("El esfuerzo del chat se comprueba con /status o en los datos de la sesión de la app.")
     else:
         os.chdir(ROOT)
-        os.execvp("codex", ["codex", *options, "-m", model])
+        os.execvp("claude", ["claude", "--model", model, "--effort", effort])
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
         sys.exit(str(exc))

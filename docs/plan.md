@@ -4,7 +4,7 @@
 
 | Hito | Responsable técnico | Estado | Evidencia y siguiente entrega |
 | --- | --- | --- | --- |
-| H0 · Organización | Integrador y auditoría | Verificado | Repositorio de confianza por decisión de Javier. Orquestador y delegados en Sol con esfuerzo muy alto. `make modelo` y revisión con traza. |
+| H0 · Organización | Integrador y auditoría | Verificado | Repositorio de confianza por decisión de Javier. Desde el 15 de diciembre de 2026, orquestador, implementador y revisor en Claude Opus 5.5 con `xhigh` y lector en Sonnet 5.5. `make modelo` y revisión con traza. |
 | H1 · Acceso y reproducción | Implementación y aceptación | Probado en el laboratorio | Dos invitados, carátula y sinopsis, audio y subtítulo, lectura de MP4, reanudación entre clientes y progreso individual. Firefox reprodujo el vídeo y el subtítulo en español. `make probar`. |
 | H2 · Peticiones en Moonfin | Integración de solicitudes | Aceptado en Firefox y Seerr locales | Una petición nueva de película se autoaprueba desde Moonfin. El ensayo conserva las anteriores. Una petición nueva de serie se autoaprueba para la temporada elegida. `make peticion-web` y `make peticion-serie`. |
 | H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
@@ -184,6 +184,8 @@ El siguiente encargo propuesto es preparar una ampliación del catálogo prioriz
 En una prueba de accesibilidad, el formulario de Moonfin mostró la clave de ensayo de Luis en la salida de depuración. Se rotó la clave, se revocaron las sesiones afectadas y se verificó que el token y la clave anteriores devolvían HTTP 401. El nuevo inicio de sesión y la vinculación a Seerr funcionaron con la misma identidad. Las comprobaciones de navegador leen controles concretos y evitan volcar formularios de acceso.
 
 ## Decisiones reproducibles
+
+**Coordinación con Claude Code.** El 15 de diciembre de 2026 Javier trasladó el proyecto de Codex a Claude Code y aprobó los equivalentes propuestos. Orquestador, implementador y revisor pasan de GPT‑6.2 Sol a Claude Opus 5.5 con `xhigh`, el modelo de referencia de Anthropic para trabajo agéntico largo. Un perfil `lector` en Sonnet 5.5 con esfuerzo `medium` y sin herramientas de escritura cubre las búsquedas y los resúmenes por la mitad de coste. Fable 5.2 es más capaz, pero duplica el coste de Opus y Anthropic recomienda usarlo en `high`. Queda reservado a una autorización expresa. `.claude/settings.json` y `.claude/agents/` sustituyen a `.codex/`. `make modelo` comprueba la política, los perfiles, las variables que podrían imponer otro modelo y el modelo que resuelve una sesión nueva. El esfuerzo del chat se comprueba con `/status` o con los datos de la sesión.
 
 **Documentación en cada entrega.** Javier pidió documentar módulos, scripts y funciones. El integrador dividió el inventario entre servicios, pruebas y herramientas. El implementador actualiza la documentación al cambiar el código. El revisor ejecuta `make comprobar-docs` y verifica la exactitud de los contratos. El criterio queda en la [guía de colaboración](colaboracion.md#documentación-en-cada-cambio).
 

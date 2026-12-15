@@ -10,7 +10,7 @@ El propietario y el agente integrador comparten la coordinación. El propietario
 
 ## Modelo y entrega entre agentes
 
-El orquestador y todos los delegados usan `gpt-6.2-sol` con `xhigh`. Aplica ambos valores cuando delegues con un selector explícito. Los perfiles de implementación y revisión están en `.codex/agents/`. Si el cliente establece otro modelo o agota su cuota, registra la incidencia y conserva el encargo para ese modelo. Comprueba los ajustes al abrir un hito mediante `make modelo` y el selector de la sesión.
+El orquestador, el implementador y el revisor usan Claude Opus 5.5 (`claude-opus-5-5`) con esfuerzo `xhigh`. El perfil `lector` usa Claude Sonnet 5.5 (`claude-sonnet-5-5`) con esfuerzo `medium` y solo puede leer archivos. Sirve para localizar y resumir, no para decidir ni revisar. Los perfiles están en `.claude/agents/` y la política del proyecto en `.claude/settings.json`. Delega con esos perfiles sin cambiar el modelo en la llamada. Claude Fable 5.2 requiere autorización de Javier porque duplica el coste. Si el cliente establece otro modelo o agota su cuota, registra la incidencia y conserva el encargo para ese modelo. Al abrir un hito, ejecuta `make modelo` y comprueba con `/status` o con los datos de la sesión en la app que el chat corre en Opus 5.5 con `xhigh`.
 
 El integrador mantiene [el tablero](docs/plan.md). Al delegar, anota el encargo enviado, quién depende de él y los criterios de aceptación. Al recibir el trabajo, registra el resultado, la prueba reproducible, las limitaciones y quién debe actuar después. Para una decisión material, escribe una justificación breve que el propietario pueda contrastar. Omite credenciales, contenidos personales y deliberaciones internas de los modelos.
 

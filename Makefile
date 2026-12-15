@@ -1,6 +1,6 @@
 # Expone las tareas de arranque, verificación y coordinación del proyecto.
 # Ejecutar desde el repositorio. Usa Python y Git para las comprobaciones,
-# Docker y uv para las de laboratorio y Codex para las tareas de agentes.
+# Docker y uv para las de laboratorio y Claude Code para las tareas de agentes.
 
 .PHONY: iniciar probar navegador peticion-web peticion-serie precarga simular probar-coordinador probar-h3 estado-h3 parar-h3 coordinar-h3 probar-h4 estado-h4 parar-h4 probar-h5 probar-h5-pelicula probar-h5-serie coordinar-h5 comprobar-docs estado parar modelo orquestar relevo
 
@@ -106,7 +106,7 @@ parar:
 	docker compose stop
 
 modelo:
-	@RUST_LOG=error ./scripts/orquestar --comprobar
+	@./scripts/orquestar --comprobar
 
 orquestar:
 	@./scripts/orquestar

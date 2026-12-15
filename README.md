@@ -70,6 +70,6 @@ make orquestar
 make relevo
 ```
 
-`make estado` muestra el tablero, Git y los servicios. `make modelo` comprueba la configuración efectiva del modelo. `make orquestar` abre el chat interactivo del proyecto. Mantén un solo chat de coordinación por hito. Al cerrar el hito, el integrador actualiza el texto que imprime `make relevo` y Javier abre el chat del siguiente. [Procedimiento de relevo](docs/colaboracion.md#relevo-del-orquestador)
+`make estado` muestra el tablero, Git y los servicios. `make modelo` comprueba que `.claude/settings.json` y los perfiles de `.claude/agents/` declaran los modelos acordados y qué modelo resuelve una sesión nueva de Claude Code. `make orquestar` abre Claude Code en el proyecto con Opus 5.5 y esfuerzo `xhigh`. Mantén un solo chat de coordinación por hito. Al cerrar el hito, el integrador actualiza el texto que imprime `make relevo` y Javier abre el chat del siguiente. [Procedimiento de relevo](docs/colaboracion.md#relevo-del-orquestador)
 
 Al modificar código, ejecuta `make comprobar-docs` para detectar cabeceras o docstrings ausentes. `make probar` también ejecuta esta comprobación. El criterio de revisión y las responsabilidades están en la [guía de colaboración](docs/colaboracion.md#documentación-en-cada-cambio).

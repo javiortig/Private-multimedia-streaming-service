@@ -38,20 +38,20 @@ En Python se sigue PEP 257. Las funciones sencillas llevan un resumen de una lí
 
 ## Dónde intervenir y cómo reconstruir un cambio
 
-Abre esta carpeta de proyecto en Codex o ejecuta `make orquestar`. Escribe al integrador en el chat principal para cambiar la prioridad, pedir que detenga un encargo o devolver un hallazgo al autor. Despliega la actividad del subagente en escritorio o usa `/subagents` en la CLI. El agente de revisión entrega sus resultados al integrador, que decide si se puede cerrar el hito según la prueba acordada. [Gestión de subagentes](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+Abre esta carpeta de proyecto en Claude Code, desde la app de escritorio o la terminal, o ejecuta `make orquestar`. Escribe al integrador en el chat principal para cambiar la prioridad, pedir que detenga un encargo o devolver un hallazgo al autor. La llamada a cada subagente y su respuesta aparecen en la conversación del integrador. `/agents` lista los perfiles del proyecto. El agente de revisión entrega sus resultados al integrador, que decide si se puede cerrar el hito según la prueba acordada. [Subagentes de Claude Code](https://code.claude.com/docs/en/sub-agents).
 
 | Lo que quieres revisar | Dónde mirarlo |
 | --- | --- |
 | Objetivo, encargo, dependencia, estado y decisión pendiente | [Tablero en Git](plan.md) y `make estado` |
-| Qué recibió y qué respondió un agente durante la sesión | Actividad del subagente en Codex. En la CLI, `/subagents` abre su conversación. |
-| Modelo y esfuerzo del chat que estás usando | Selector del compositor. En CLI, `/status`, `/statusline` y `/debug-config` para las capas cargadas. `make modelo` comprueba el arranque desde la carpeta. |
+| Qué recibió y qué respondió un agente durante la sesión | La llamada al subagente y su respuesta en la conversación del integrador. `/agents` muestra los perfiles disponibles. |
+| Modelo y esfuerzo del chat que estás usando | Selector de modelo de la app o `/model`. `/status` muestra el modelo, el esfuerzo y los archivos de ajustes cargados. `make modelo` comprueba la política, los perfiles y el modelo que resuelve una sesión nueva desde la carpeta. |
 | Por qué se adoptó una decisión | Justificación escrita en el tablero, alternativas evaluadas, observaciones y comandos que las reproducen. |
 | Cambios exactos y pruebas | `git log --oneline`, `git show <commit>` y los objetivos de prueba del README. |
 | Cronología de una revisión por terminal | `./scripts/revisar 'Encargo de revisión acordado'` y el archivo privado de eventos que indica al comenzar. |
 
-El registro durable contiene decisiones explicadas para el equipo. El razonamiento interno del modelo es privado. Para revisar una decisión, pide al agente sus supuestos, alternativas, evidencia y la prueba que podría invalidarla. Una nueva revisión por terminal ejecuta el modelo en modo de solo lectura y consume cuota. El script filtra la salida de `codex exec --json` y guarda horas UTC, tipos de actividad, códigos de salida y cierre en `.local/trazas/`. La conclusión pública se muestra en la terminal. Incorpora al tablero la conclusión que deba sobrevivir a esa sesión. Las trazas son complementarias al historial de la app y solo cubren ejecuciones de ese script. [Modo no interactivo de Codex](https://learn.chatgpt.com/docs/non-interactive-mode).
+El registro durable contiene decisiones explicadas para el equipo. El razonamiento interno del modelo es privado. Para revisar una decisión, pide al agente sus supuestos, alternativas, evidencia y la prueba que podría invalidarla. Una nueva revisión por terminal ejecuta el perfil `revisor` con `claude -p` y consume cuota. La sesión solo puede leer archivos y ejecutar las órdenes de consulta que enumera el script. Cualquier otra herramienta se deniega sin preguntar. El script filtra la salida `stream-json` y guarda horas UTC, herramientas usadas, resultados con error, modelos y cierre en `.local/trazas/`. La CLI necesita una sesión iniciada con `claude` y `/login`. La conclusión pública se muestra en la terminal. Incorpora al tablero la conclusión que deba sobrevivir a esa sesión. Las trazas son complementarias al historial de la app y solo cubren ejecuciones de ese script. [Modo no interactivo de Claude Code](https://code.claude.com/docs/en/headless).
 
-Durante el piloto mantenemos Codex y Git para evitar otra cuenta o servicio de seguimiento. Si participan más responsables o necesitamos consultar trabajos entre varios servidores, se podrá trasladar el tablero a un gestor de incidencias conservando los mismos encargos y criterios.
+Durante el piloto mantenemos Claude Code y Git para evitar otra cuenta o servicio de seguimiento. Si participan más responsables o necesitamos consultar trabajos entre varios servidores, se podrá trasladar el tablero a un gestor de incidencias conservando los mismos encargos y criterios.
 
 ## Ejemplo de encargo revisable
 

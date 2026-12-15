@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Ejecuta en Codex un encargo de revisión de solo lectura y guarda su traza.
+"""Ejecuta en Claude Code un encargo de revisión de solo lectura y guarda su traza.
 
-Recibe el texto del encargo por la CLI y lee el modelo y el esfuerzo del repo.
-Imprime los mensajes del agente, conserva metadatos de ejecución en un JSONL
-privado en `.local/trazas/` y propaga el código de salida de Codex.
+Recibe el texto del encargo por la CLI y lo envía al perfil `revisor` de
+`.claude/agents/` con su modelo y su esfuerzo. La sesión es efímera, solo puede
+leer archivos y ejecutar las órdenes de consulta de READ_ONLY_COMMANDS, y
+cualquier otra herramienta se deniega sin preguntar. Imprime la conclusión del
+agente, conserva metadatos de ejecución en un JSONL privado en `.local/trazas/`
+y propaga el código de salida de Claude Code.
 """
 import argparse
 from datetime import datetime, timezone
@@ -13,9 +16,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+PROFILE = ROOT / ".claude" / "agents" / "revisor.md"
+# Órdenes de consulta que el revisor puede ejecutar sin modificar el repositorio
+# ni los laboratorios. El modo dontAsk deniega cualquier otra.
+READ_ONLY_COMMANDS = ("git status*", "git log*", "git show*", "git diff*", "make comprobar-docs",
+                      "make probar-coordinador", "make relevo", "make simular")
 
 
 def now():
@@ -23,19 +30,32 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def profile():
+    """Devuelve el modelo y el esfuerzo declarados en el perfil del revisor.
+
+    Lanza RuntimeError si el perfil no fija ambos valores en su cabecera.
+    """
+    lines = PROFILE.read_text(encoding="utf-8").splitlines()
+    end = lines.index("---", 1) if lines and lines[0] == "---" and "---" in lines[1:] else 0
+    fields = dict((k.strip(), v.strip()) for k, _, v in (line.partition(":") for line in lines[1:end]))
+    if not fields.get("model") or not fields.get("effort"):
+        raise RuntimeError(f"{PROFILE.relative_to(ROOT)} debe declarar model y effort.")
+    return fields["model"], fields["effort"]
+
+
 def main():
-    """Filtra la salida de Codex, registra los eventos admitidos y devuelve su estado."""
+    """Filtra la salida de Claude Code, registra los eventos admitidos y devuelve su estado."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("encargo", help="texto del encargo ya acordado")
     prompt = parser.parse_args().encargo
-    with (ROOT / ".codex/config.toml").open("rb") as f:
-        policy = tomllib.load(f)
-    model = policy["model"]
-    effort = policy["model_reasoning_effort"]
+    model, effort = profile()
     directory = ROOT / ".local/trazas"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    args = ["codex", "exec", "--ephemeral", "--json", "--sandbox", "read-only", "-m", model, "-c",
-            f"model_reasoning_effort={json.dumps(effort)}", "-"]
+    allowed = [f"Bash({command})" for command in READ_ONLY_COMMANDS]
+    args = ["claude", "-p", "--agent", "revisor", "--model", model, "--effort", effort,
+            "--no-session-persistence", "--output-format", "stream-json", "--verbose",
+            "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob,Bash",
+            "--allowedTools", *allowed]
     with tempfile.NamedTemporaryFile(mode="w", prefix="revision-", suffix=".jsonl",
                                      dir=directory, delete=False) as trace:
         def record(**fields):
@@ -44,32 +64,38 @@ def main():
 
         print(f"Traza local: {trace.name}", flush=True)
         record(evento="inicio", modelo_solicitado=model, esfuerzo_solicitado=effort)
-        env = dict(os.environ, RUST_LOG="error")
         with subprocess.Popen(args, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              text=True, env=env) as proc:
+                              text=True, env=os.environ) as proc:
             proc.stdin.write(prompt + "\n")
             proc.stdin.close()
             for line in proc.stdout:
                 event = json.loads(line)
                 kind = event.get("type")
-                item = event.get("item") or {}
-                item_type = item.get("type")
-                if kind in ("item.started", "item.updated", "item.completed") and item_type in (
-                        "command_execution", "file_change", "mcp_tool_call", "collab_tool_call",
-                        "web_search", "agent_message"):
-                    fields = {k: item[k] for k in ("id", "status", "exit_code") if k in item}
-                    record(evento=kind, actividad=item_type, **fields)
-                    if kind == "item.completed" and item_type == "agent_message":
-                        print(item.get("text", ""), flush=True)
-                elif kind in ("thread.started", "turn.started", "turn.completed", "turn.failed", "error"):
-                    record(evento=kind)
-                    if kind in ("turn.failed", "error"):
-                        print(event.get("message") or (event.get("error") or {}).get("message") or kind,
-                              file=sys.stderr)
+                blocks = (event.get("message") or {}).get("content") or []
+                if kind == "system" and event.get("subtype") == "init":
+                    record(evento="sesion", modelo=event.get("model"), permisos=event.get("permissionMode"))
+                elif kind == "assistant":
+                    for block in blocks:
+                        if block.get("type") == "tool_use":
+                            record(evento="herramienta", actividad=block.get("name"), id=block.get("id"))
+                elif kind == "user":
+                    for block in blocks:
+                        if block.get("type") == "tool_result":
+                            record(evento="resultado", id=block.get("tool_use_id"),
+                                   error=bool(block.get("is_error")))
+                elif kind == "result":
+                    record(evento="turno", tipo=event.get("subtype"), error=event.get("is_error"),
+                           turnos=event.get("num_turns"), denegaciones=len(event.get("permission_denials") or ()),
+                           modelos=sorted((event.get("modelUsage") or {}).keys()))
+                    stream = sys.stderr if event.get("is_error") else sys.stdout
+                    print(event.get("result") or event.get("subtype"), file=stream, flush=True)
             result = proc.wait()
         record(evento="fin", codigo=result)
         return result
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError) as exc:
+        sys.exit(str(exc))
