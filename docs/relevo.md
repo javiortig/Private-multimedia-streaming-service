@@ -6,7 +6,7 @@ El repositorio está en `/home/javier/proyectos/multimedia-privado`. Abre esa ca
 
 ## Estado al cierre
 
-**H5 sigue abierto en su chat de coordinación.** La revisión restauró una invitada, su petición de T1, 65 segundos de progreso y las reservas SQLite. Firefox reanudó el vídeo y el coordinador emitió cero órdenes nuevas. Caddy revocó el acceso a la invitada deshabilitada y el otro invitado siguió funcionando. *Sintel* y los cuatro primeros episodios de *Pioneer One* pasaron la adquisición en la misma instancia local. El 15 de diciembre, Firefox reprodujo ambos títulos en ventanas de escritorio y estrecha, y el nodo Tailscale quedó asociado a la cuenta de Javier. La prueba remota necesita habilitar certificados HTTPS en esa red y ensayar desde sus dos dispositivos. El piloto sigue pendiente de la decisión de apertura. [Pruebas de H5](plan.md#ejecución-de-h5).
+**H5 sigue abierto en su chat de coordinación.** La revisión restauró una invitada, su petición de T1, 65 segundos de progreso y las reservas SQLite. Firefox reanudó el vídeo y el coordinador emitió cero órdenes nuevas. Caddy revocó el acceso a la invitada deshabilitada y el otro invitado siguió funcionando. *Sintel* y los cuatro primeros episodios de *Pioneer One* pasaron la adquisición en la misma instancia local. El 15 de diciembre, Firefox reprodujo ambos títulos en ventanas de escritorio y estrecha. El nodo Tailscale asociado a Javier sirvió Moonfin, ambas peticiones y rangos de los dos medios con un certificado HTTPS válido. Falta ensayar desde el móvil y el ordenador de Javier. El piloto sigue pendiente de la decisión de apertura. [Pruebas de H5](plan.md#ejecución-de-h5).
 
 **H3 y H4 siguen aceptados en el laboratorio con fuentes sintéticas.** H3 quedó acreditado en `b640955` desde una instancia nueva. E1 arrancó después de la autoaprobación de T1. Ana activó E3 al 10 % y un proceso nuevo confirmó la captura sin duplicarla. La ventana conjunta con Luis añadió E6 y dejó fuera T2. H4 acreditó petición autoaprobada, descarga e importación de película. Consulta el [resultado de H3](precarga.md#aceptación-con-servicios-reales) y el [resultado de H4](adquisicion.md#aceptación-de-la-autoaprobación).
 
@@ -37,7 +37,7 @@ El laboratorio básico usa Moonfin en 18096 y Seerr en 15055. La instancia H3 ha
 
 ## Primer encargo técnico pendiente
 
-Termina H5 en el mismo chat. Comprueba el estado con `python3 -m h5.remoto estado`. Cuando estén habilitados los certificados en Tailscale y sus dispositivos estén conectados, limita Caddy al ordenador y al móvil que Javier indique. Verifica desde una red exterior HTTPS, búsqueda, petición, reproducción y reanudación. Retira el permiso de red de un dispositivo de ensayo y comprueba la revocación de la sesión invitada. Registra el resultado y lleva a Javier la decisión de apertura.
+Termina H5 en el mismo chat. El móvil de Javier ya está autorizado en Caddy. Cuando se conecte el ordenador, limita Caddy a ambos dispositivos. Verifica desde una red exterior HTTPS, búsqueda, petición, reproducción y reanudación. Retira el permiso de red de un dispositivo de ensayo y comprueba la revocación de la sesión invitada. Registra el resultado y lleva a Javier la decisión de apertura.
 
 El integrador sustituye este borrador por el prompt definitivo al cerrar H5. La coordinación de H5 continúa en su chat actual.
 

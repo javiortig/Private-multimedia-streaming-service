@@ -44,16 +44,17 @@ def habilitar(clientes, *, autoprueba=False):
     nombre = nodo["DNSName"].rstrip(".")
     if nombre not in (info.get("CertDomains") or []):
         raise RuntimeError("La red de Javier debe tener habilitados los certificados HTTPS de Tailscale.")
-    ipv4 = next((ip for ip in nodo["TailscaleIPs"] if ip_address(ip).version == 4), None)
-    if not ipv4:
-        raise RuntimeError("El nodo no tiene una IP de Tailscale IPv4 asignada.")
+    direcciones = [ip_address(ip) for ip in nodo.get("TailscaleIPs", [])]
+    if not direcciones:
+        raise RuntimeError("El nodo no tiene direcciones de Tailscale asignadas.")
     if autoprueba:
-        elegidos.add(ipv4)
+        elegidos.update(map(str, direcciones))
 
     inspeccion = json.loads(ejecutar("docker", "inspect", NODO, capturar=True))[0]
     if RED not in inspeccion["NetworkSettings"]["Networks"]:
         ejecutar("docker", "network", "connect", RED, NODO)
-    env = {**os.environ, "H5_SITIO": nombre, "H5_IP": ipv4, "H5_CLIENTES": " ".join(sorted(elegidos))}
+    enlaces = " ".join(str(ip) if ip.version == 4 else f"[{ip}]" for ip in direcciones)
+    env = {**os.environ, "H5_SITIO": nombre, "H5_IP": enlaces, "H5_CLIENTES": " ".join(sorted(elegidos))}
     ejecutar(*COMPOSE, "--profile", "https", "up", "-d", "--no-deps", "caddy", env=env)
     print(f"Moonfin de ensayo: https://{nombre}/Moonfin/Web/")
 
