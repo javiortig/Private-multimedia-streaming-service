@@ -35,24 +35,25 @@ def abrir(page, biblioteca, titulo):
     link = page.get_by_role("button", name=re.compile(rf"^(?:{biblioteca.upper()} )?{biblioteca}$"))
     # Las series pueden anteponer el número de episodios sin ver al título.
     nombre = re.compile(rf"^(?:\d+\s+)?{re.escape(titulo)}(?:\s|$)", re.I)
-    ficha = page.get_by_role("button", name=nombre)
+    ficha = page.get_by_role("button", name=nombre).or_(page.get_by_role("group", name=nombre))
     skip.or_(link).or_(ficha).first.wait_for()
     if skip.is_visible():
         skip.click()
     link.or_(ficha).first.wait_for()
     if not ficha.first.is_visible() and link.first.is_visible():
         link.first.evaluate("control => control.click()")
-    ficha.first.evaluate("control => control.click()")
+    ficha.first.click()
 
 
-def reproducir(page, *, subtitulos=False):
-    """Inicia el título seleccionado y comprueba que avanza con fotogramas reales."""
+def reproducir(page, *, subtitulos=False, reanudar=False):
+    """Reproduce y devuelve la posición de los primeros fotogramas observados."""
     if subtitulos:
         page.get_by_role("button", name=re.compile(r"^Subtítulos")).evaluate("control => control.click()")
         page.get_by_role("button", name=re.compile(r"(Spanish|Español)", re.I)).first.evaluate(
             "control => control.click()"
         )
-    boton = page.get_by_role("button", name=re.compile(r"^(Reproducir$|Reanudar desde|Reproducir siguiente)"))
+    nombre = r"^Reanudar desde" if reanudar else r"^(Reproducir$|Reanudar desde|Reproducir siguiente)"
+    boton = page.get_by_role("button", name=re.compile(nombre))
     boton.first.evaluate("control => control.click()")
     video = page.locator("video").first.element_handle()
     page.wait_for_function(
@@ -61,13 +62,19 @@ def reproducir(page, *, subtitulos=False):
     )
     posicion = video.evaluate("video => video.currentTime")
     page.wait_for_function("([video, start]) => video.currentTime > start + 0.6", arg=[video, posicion])
+    return posicion
 
 
 def main():
     """Abre un contexto nuevo por prueba para evitar compartir el estado del navegador."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remoto", action="store_true", help="usa el cliente temporal de Tailscale del ordenador")
+    parser.add_argument("--reanudar-sintel", type=float, metavar="SEGUNDOS",
+                        help="comprueba en el ordenador la posición guardada desde el móvil")
     args = parser.parse_args()
+    reanudar = args.reanudar_sintel
+    if reanudar is not None and (not args.remoto or not 0 < reanudar < float("inf")):
+        parser.error("--reanudar-sintel requiere --remoto y una posición positiva.")
     origen = ORIGEN
     opciones = {}
     if args.remoto:
@@ -84,9 +91,13 @@ def main():
     if ruta.stat().st_mode & 0o077:
         raise RuntimeError("Las credenciales de H5 deben tener permisos privados.")
     clave = json.loads(ruta.read_text())["ana"]
+    ventanas = VENTANAS if reanudar is None else {"ordenador": VENTANAS["ordenador"]}
+    titulos = [("Películas", "Sintel")]
+    if reanudar is None:
+        titulos.append(("Series", "Pioneer One"))
     with sync_playwright() as pw, pw.firefox.launch(**opciones) as browser:
-        for dispositivo, viewport in VENTANAS.items():
-            for biblioteca, titulo in (("Películas", "Sintel"), ("Series", "Pioneer One")):
+        for dispositivo, viewport in ventanas.items():
+            for biblioteca, titulo in titulos:
                 context = browser.new_context(locale="es-ES", viewport=viewport)
                 try:
                     page = context.new_page()
@@ -96,7 +107,11 @@ def main():
                         print(f"{dispositivo}: sesión de invitada iniciada.", flush=True)
                         abrir(page, biblioteca, titulo)
                         print(f"{dispositivo}: ficha de {titulo} abierta.", flush=True)
-                        reproducir(page, subtitulos=titulo == "Sintel")
+                        posicion = reproducir(page, subtitulos=titulo == "Sintel", reanudar=reanudar is not None)
+                        if reanudar is not None:
+                            if not reanudar - 2 <= posicion <= reanudar + 8:
+                                raise RuntimeError(f"Sintel reanudó a {posicion:.2f} s, se esperaban {reanudar:.2f} s.")
+                            print(f"Sintel reanudó a {posicion:.2f} s. Posición guardada: {reanudar:.2f} s.", flush=True)
                     print(f"{dispositivo}: {titulo} reprodujo fotogramas y avanzó.", flush=True)
                 finally:
                     context.close()
