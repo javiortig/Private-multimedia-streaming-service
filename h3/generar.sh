@@ -10,13 +10,19 @@ season="$series/Season 01"
 mkdir -p "$season" /data/torrents /fixture
 chown 1000:1000 /data/biblioteca/series "$series" "$season" /data/torrents
 video=/fixture/.patron-h3.mkv
+fps=1
+if [ "${H3_SIN_EPISODIOS_PREVIOS:-0}" = 1 ]; then
+    # El normalizador HLS de Jellyfin necesita una cadencia de vídeo habitual.
+    video=/fixture/.patron-h6-24fps.mkv
+    fps=24
+fi
 if [ ! -s "$video" ]; then
     temp="$(mktemp /fixture/.patron.XXXXXX)"
     trap 'rm -f -- "$temp"' EXIT
     # La duración supera el filtro de muestras de Sonarr. El patrón fijo
-    # y un fotograma por segundo mantienen pequeño el archivo de ensayo.
+    # mantiene pequeño el archivo de ensayo.
     /usr/lib/jellyfin-ffmpeg/ffmpeg -nostdin -loglevel error -y \
-        -f lavfi -i 'color=c=0x143965:s=1920x1080:r=1' \
+        -f lavfi -i "color=c=0x143965:s=1920x1080:r=$fps" \
         -f lavfi -i 'sine=frequency=440:sample_rate=48000' \
         -t 365 -threads:v 2 -c:v libx264 -preset ultrafast -pix_fmt yuv420p \
         -c:a aac -ac 2 -b:a 64k -metadata:s:a:0 language=spa -f matroska "$temp"

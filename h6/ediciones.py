@@ -21,15 +21,20 @@ def cargar(ruta):
         return {}
     ediciones = {}
     ids = set()
-    for fila in json.loads(ruta.read_text()):
+    inventario = json.loads(ruta.read_text())
+    if not isinstance(inventario, list) or not all(isinstance(fila, dict) for fila in inventario):
+        raise ValueError("El inventario HTTPS debe contener una lista de ediciones.")
+    for fila in inventario:
         if not fila.get("habilitada"):
             continue
-        required = ("id", "titulo", "procedencia", "permiso", "atribucion", "pistas")
+        required = ("id", "titulo", "procedencia", "permiso", "atribucion", "archivo", "url", "sha256")
+        if not all(isinstance(fila.get(campo), str) and fila[campo].strip() for campo in required):
+            raise ValueError("La edición habilitada debe identificar el archivo, la procedencia y el permiso.")
         nombre = fila["archivo"]
         url = urlsplit(fila["url"])
-        if (not all(fila.get(campo) for campo in required)
-                or type(fila["tmdb"]) is not int or fila["tmdb"] <= 0
-                or type(fila["bytes"]) is not int or fila["bytes"] <= 0
+        if (not fila.get("pistas")
+                or type(fila.get("tmdb")) is not int or fila["tmdb"] <= 0
+                or type(fila.get("bytes")) is not int or fila["bytes"] <= 0
                 or not re.fullmatch(r"[0-9a-f]{64}", fila["sha256"])
                 or url.scheme != "https" or not url.hostname or url.username or url.password
                 or Path(nombre).name != nombre or Path(nombre).suffix.lower() not in (".mkv", ".mp4")
@@ -66,6 +71,8 @@ def preparar(local, edicion, reserva):
                 raise OSError("La descarga HTTPS difiere en tamaño o SHA-256.")
             parcial.chmod(0o644)
             parcial.replace(ruta)
+        except subprocess.CalledProcessError as error:
+            raise OSError(f"Falló la descarga HTTPS de la edición (código {error.returncode}).") from None
         finally:
             with suppress(FileNotFoundError):
                 parcial.unlink()

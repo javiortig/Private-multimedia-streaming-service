@@ -10,7 +10,7 @@
 | H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
 | H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Cerrado el 15 de diciembre de 2026 con el ensayo privado validado | Restauración, adquisición, reanudación entre móvil y ordenador y revocación por Tailscale verificadas. Javier mantiene el ensayo limitado a sus dos dispositivos. [Pruebas de H5](#ejecución-de-h5). |
-| H6 · Adquisición de contenido | Integrador, implementación y revisión | Abierto, diseño inicial | Peticiones sin aprobación manual para cualquier película o serie, búsqueda en fuentes autorizadas e importación desde una instancia nueva. [Alcance y prueba](#h6--adquisición-de-contenido). |
+| H6 · Adquisición de contenido | Integrador, implementación y revisión | Aceptación de escritorio completada, pendiente Android | Firefox verificó el flujo de dos invitados, *Sintel* por HTTPS y T1 de *Pioneer One* por BitTorrent. [Informe](h6.md). |
 
 ## H6 · Adquisición de contenido
 
@@ -39,7 +39,13 @@ Cualquier cuenta invitada habilitada puede pedir una película o las temporadas 
 
 **Revisión.** Empieza con gestores sin los títulos de prueba y usa dos cuentas invitadas. Pide una película y una temporada de una serie con ediciones de dos fuentes. Comprueba la autoaprobación, la edición elegida, la importación y la reproducción en Jellyfin desde Moonfin. Repite una petición con el segundo invitado y reinicia con una descarga en curso. Comprueba que se conserva una sola adquisición. Pide también un título con ficha pero sin edición, y otro sin ficha usando la vía elegida. Ambos deben quedar registrados y el invitado debe poder consultar el motivo de espera. Aporta luego una edición compatible para el primero y comprueba que avanza sin volver a pedirlo. Para la serie, verifica que se importa el primer episodio emitido, que al 10 % se activa la ventana de tres y que otras temporadas quedan fuera. Comprueba con servicios reales la transferencia, la indexación y la reserva de espacio. Registra los casos simulados como tales.
 
-Al abrir H6, `make comprobar-docs` pasó en 44 archivos y los diez casos de `make probar-coordinador` pasaron con datos de ensayo. La aceptación de adquisición multifuente y de peticiones sin ficha queda pendiente del laboratorio H6.
+### Ejecución de H6 · 15 de diciembre de 2026
+
+El laboratorio de revisión empezó con Radarr y Sonarr vacíos. Ana pidió *Sintel* y T1 de *Pioneer One* desde Moonfin Web. Luis pidió *A Trip to the Moon* desde Moonbase, repitió la temporada de Ana y siguió su estado en el portal. Seerr conservó una única solicitud de T1. La petición sin ficha de Ana quedó en espera de identificación y Luis no la pudo ver. *Sintel* pasó de espera de edición a disponible con la misma solicitud al incorporar la edición oficial al inventario. Firefox reprodujo fotogramas de las dos obras.
+
+El reinicio de Sonarr y del qBittorrent de descarga conservó E1 y sus primeros 131.068 bytes observados. Un proceso nuevo del coordinador emitió cero órdenes para E1. Al 9 % no hubo nuevas capturas y al 10 % se pidieron E2–E4. Después se completaron E5 y E6. Los seis archivos importados compartían dispositivo, inodo y SHA-256 con los torrents y tenían dos enlaces. Se comprobó el rechazo de una edición que consumiría todo el espacio libre. El avance al 9 % y al 10 % se inyectó en la API de Jellyfin para observar el umbral exacto. Los servicios, transferencias e importaciones fueron reales. La reproducción en Firefox se comprobó aparte.
+
+La recomendación es incorporar por HTTPS ediciones verificadas de Feature Films. La muestra produjo 1 título útil de 4. Classic TV produjo 0 de 3 y la National Screening Room quedó sin cobertura verificada tras HTTP 403 para las tres fichas. Prowlarr recuperó S01E01 a través del índice Torznab privado. La habilitación de fuentes en el servicio de Javier sigue pendiente de su decisión. Sigue pendiente la prueba de Moonfin nativo en el móvil de Javier. Los resultados, las fuentes y el comando reproducible están en el [informe de H6](h6.md).
 
 ## Preparación de H5 · 14 de diciembre de 2026
 

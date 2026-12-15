@@ -9,18 +9,19 @@ import argparse
 from datetime import datetime, timezone
 import json
 import os
+import shutil
 import subprocess
 from threading import Thread
 from urllib.error import HTTPError
 
 from playwright.sync_api import sync_playwright
 
-from .servicio import DB, LOCAL, ROOT, paso, servicios
-from . import gestores, navegador
+from .servicio import LOCAL, ROOT, paso, servicios
+from . import ediciones, gestores, navegador
 from .web import PORT, Portal, ThreadingHTTPServer
 
 from h3 import sonarr
-from h3.aceptacion import progreso, sembrar
+from h3.aceptacion import progreso
 from h3.fuente import ACTUAL
 from h3.puente import episodios_de_jellyfin
 from h4.descargas import _espacio, _fichero, _qb
@@ -50,12 +51,33 @@ def solicitar_api(guest, invitado, tipo, tmdb, *, temporadas=None):
     return fila["id"]
 
 
+def presembrar_pelicula():
+    """Usa una copia cotejada de Sintel en la revisión de medios sintéticos."""
+    if ACTUAL.extension != "mkv":
+        return False
+    anterior = ROOT / ".local/h5/catalogo/Sintel.2010.1080p.mkv"
+    edicion = ediciones.cargar(ROOT / "h6/sintel.json")[SINTEL][0]
+    if not ediciones.verificado(anterior, edicion):
+        return False
+    _espacio(gestores.COMPOSE, gestores.RESERVA_MIB, 2 * edicion["bytes"])
+    destino = LOCAL / "entrada" / str(SINTEL) / edicion["sha256"] / edicion["archivo"]
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    temporal = destino.with_suffix(".copia")
+    shutil.copyfile(anterior, temporal)
+    if not ediciones.verificado(temporal, edicion):
+        raise RuntimeError("La copia local de Sintel no coincide con la edición oficial.")
+    temporal.replace(destino)
+    return True
+
+
 def ver_pelicula(api, jellyfin, seerr, page, titulo):
     """Espera la importación HTTPS y la indexación de Jellyfin, midiendo la edición preservada."""
     temporal = LOCAL / "ediciones.json.tmp"
     temporal.write_bytes((ROOT / "h6/sintel.json").read_bytes())
     temporal.replace(LOCAL / "ediciones.json")
-    print("Añadida una edición compatible al inventario H6; comienza la descarga HTTPS.", flush=True)
+    copia_local = presembrar_pelicula()
+    origen = "copia local verificada" if copia_local else "descarga HTTPS"
+    print(f"Añadida una edición compatible al inventario H6. Película por {origen}.", flush=True)
     paso(jellyfin, seerr)
 
     def importada():
@@ -76,20 +98,21 @@ def ver_pelicula(api, jellyfin, seerr, page, titulo):
     navegador.estado(page, titulo, "Se puede reproducir")
     archivo = api(f"moviefile/{movie['movieFileId']}")
     return {"archivo": _fichero(gestores.COMPOSE, "radarr-h4", archivo["path"], gestores.descargas.BIBLIOTECA),
-            "jellyfin": item}
+            "jellyfin": item, "entrada": origen}
 
 
 def comprobar_serie(jellyfin, seerr, ana, luis_page):
     """Reinicia con E1 en curso y verifica el reparto de episodios y enlaces duros."""
     qbit, _ = gestores.descargas._clave_qb(gestores.COMPOSE, sonarr.DESCARGA)
     qb = lambda ruta, form=None: _qb(gestores.COMPOSE, sonarr.DESCARGA, qbit, ruta, form)
-    ofertas = tuple(ACTUAL.episodios)
-    if ACTUAL.extension == "mkv":
-        ofertas += ("S01E02", "S01E04")
-    if ACTUAL.extension == "mp4" and os.getenv("H3_PIONEER_COMPLETA") == "1":
-        ofertas += ("S01E05", "S01E06")
-    sembrar(ofertas)
+    ofertas = gestores.sembrar_fuente()
     libres = _espacio(gestores.COMPOSE, gestores.RESERVA_MIB, 1)
+    try:
+        _espacio(gestores.COMPOSE, gestores.RESERVA_MIB, libres)
+    except RuntimeError as error:
+        check("Espacio insuficiente" in str(error), "La reserva debe rechazar solo por falta de disco.")
+    else:
+        raise RuntimeError("La reserva admitió una edición que ocuparía todo el espacio libre.")
     qb("transfer/setDownloadLimit", {"limit": 100 * 1024})
     try:
         primero = paso(jellyfin, seerr)
@@ -122,10 +145,16 @@ def comprobar_serie(jellyfin, seerr, ana, luis_page):
     finally:
         qb("transfer/setDownloadLimit", {"limit": 0})
 
+    print("qBittorrent y Sonarr recuperaron una sola adquisición después del reinicio.", flush=True)
+
     def reproducibles(numeros):
         """Refresca la biblioteca hasta que estén indexados los episodios previstos."""
         esperados = {episodios[n] for n in numeros}
+        wait_for("los archivos de Sonarr", lambda: esperados <= {
+            fila["id"] for fila in gestor.catalogo() if fila["has_file"]
+        }, 240)
         jellyfin.json("/Library/Refresh", "POST")
+
         def indexados():
             """Devuelve el índice si contiene medios para cada episodio esperado."""
             indices = episodios_de_jellyfin(jellyfin, gestor.catalogo())
@@ -140,6 +169,7 @@ def comprobar_serie(jellyfin, seerr, ana, luis_page):
     progreso(jellyfin, ana, indices, episodios[1], 10, playback, contenedor=ACTUAL.extension)
     check(ordenes(paso(jellyfin, seerr)) == {episodios[n] for n in (2, 3, 4)},
           "La ventana del 10 % debe autorizar solo E2–E4.")
+    print("E1 se reprodujo en Jellyfin. Al 9 % no había órdenes y al 10 % se añadieron E2–E4.", flush=True)
     numeros = (1, 2, 3, 4)
     indices = reproducibles(numeros)
     if {"S01E05", "S01E06"} <= set(ofertas):

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Arranca, consulta o detiene el laboratorio H6. Usa .local/h6/H6_INSTANCIA y
-# publica solo en loopback. H6_FUENTE=pioneer-one usa el archivo verificado de H5.
+# publica solo en loopback. H6_FUENTE=pioneer-one usa los seis originales
+# verificados en el caché H6 y reutiliza las copias coincidentes de H5.
 
 set -eu
 cd "$(dirname "$0")/.."
@@ -46,6 +47,7 @@ case "${1:-}" in
         exec python3 -m h6.servicio "$accion" "$@"
         ;;
     prowlarr)
+        export COMPOSE_PROFILES=evaluar-prowlarr
         docker compose up -d prowlarr-h6
         exec python3 -m h6.prowlarr
         ;;

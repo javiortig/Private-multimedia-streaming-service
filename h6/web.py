@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 import re
 import secrets
-from threading import Thread
+from threading import Lock, Thread
+from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs
 import uuid
@@ -22,6 +23,9 @@ from .servicio import DB
 
 PORT = int(os.environ.get("H6_PORT", "19680"))
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+SESIONES = {}
+SESIONES_LOCK = Lock()
+DURACION_SESION = 86400
 ESTADOS = {
     "identificacion": "Espera identificación", "edicion": "Espera una edición",
     "cola": "En cola", "disponible": "Se puede reproducir",
@@ -36,7 +40,7 @@ button{color:#10251f;background:#9eead7;border:0;font-weight:650;cursor:pointer}
 :focus-visible{outline:2px solid #ffdc80;outline-offset:3px}p[role=alert]{color:#ffcbab}
 """.replace("\n", "")
 FORMULARIO = """
-<form method="post" action="/peticiones">{csrf}<fieldset><legend>Solicitar por título</legend>
+<form method="post" action="/peticiones"><fieldset><legend>Solicitar por título</legend>
 <label>Título <input name="titulo" required maxlength="200"></label>
 <label for="tipo">Tipo</label><select id="tipo" name="tipo"><option value="movie">Película</option><option value="tv">Serie</option></select>
 <label>Año, si se conoce <input type="number" inputmode="numeric" name="anio" min="1000" max="9999"></label>
@@ -44,7 +48,7 @@ FORMULARIO = """
 <button>Registrar petición</button></fieldset></form>
 """
 LOGIN = """
-<form method="post" action="/entrar">{csrf}<fieldset><legend>Cuenta de Jellyfin</legend>
+<form method="post" action="/entrar"><fieldset><legend>Cuenta de Jellyfin</legend>
 <label>Usuario <input name="usuario" autocomplete="username" required></label>
 <label>Contraseña <input type="password" name="clave" autocomplete="current-password" required></label>
 <button>Entrar</button></fieldset></form>
@@ -75,6 +79,18 @@ def tarjeta(fila):
     )
 
 
+def guardar_sesion(token):
+    """Guarda el token Jellyfin solo en el servidor y devuelve un identificador de sesión."""
+    clave = secrets.token_hex(32)
+    ahora = monotonic()
+    with SESIONES_LOCK:
+        for id_sesion, (_, vence) in tuple(SESIONES.items()):
+            if vence <= ahora:
+                SESIONES.pop(id_sesion)
+        SESIONES[clave] = (token, ahora + DURACION_SESION)
+    return clave
+
+
 class Portal(BaseHTTPRequestHandler):
     """Valida las sesiones y sirve HTML sin registrar credenciales ni títulos."""
 
@@ -91,7 +107,9 @@ class Portal(BaseHTTPRequestHandler):
         """Envía una página local o una redirección con cabeceras restrictivas."""
         csrf = self.csrf() or secrets.token_hex(32)
         campo = f'<input type="hidden" name="csrf" value="{csrf}">'
-        contenido = contenido.replace("{csrf}", campo)
+        contenido = re.sub(
+            r'(<form method="post" action="/(?:entrar|peticiones|salir)">)', r"\1" + campo, contenido
+        )
         alerta = ""
         if self.path == "/" and status == 200:
             alerta = '<p><a href="' + URL + '/Moonfin/Web/">Moonfin</a></p>'
@@ -117,22 +135,26 @@ class Portal(BaseHTTPRequestHandler):
             cookie["h6"]["path"] = "/"
             cookie["h6"]["httponly"] = True
             cookie["h6"]["samesite"] = "Strict"
-            cookie["h6"]["max-age"] = 86400 if token else 0
+            cookie["h6"]["max-age"] = DURACION_SESION if token else 0
             self.send_header("Set-Cookie", cookie["h6"].OutputString())
         if location:
             self.send_header("Location", location)
         self.end_headers()
         self.wfile.write(payload)
 
+    def cookie_sesion(self):
+        """Recupera el identificador de sesión del portal de la cookie local."""
+        session = SimpleCookie(self.headers.get("Cookie", "")).get("h6")
+        return session.value if session else None
+
     def sesion(self):
         """Devuelve cliente y usuario de una sesión Jellyfin aún habilitada."""
-        cookies = SimpleCookie(self.headers.get("Cookie", ""))
-        if "h6" not in cookies:
+        with SESIONES_LOCK:
+            entrada = SESIONES.get(self.cookie_sesion())
+        if entrada is None or entrada[1] <= monotonic():
             return None, None
         client = Client("h6-portal")
-        client.token = cookies["h6"].value
-        if not client.token.isalnum():
-            return None, None
+        client.token = entrada[0]
         try:
             user = client.json("/Users/Me")
         except HTTPError as error:
@@ -156,7 +178,7 @@ class Portal(BaseHTTPRequestHandler):
             items = "".join(tarjeta(fila) for fila in filas) or "<p>Todavía no tienes peticiones.</p>"
             self.responder(
                 f"<h2>Mis peticiones</h2>{items}{FORMULARIO}"
-                '<form method="post" action="/salir">{csrf}<button>Cerrar sesión</button></form>'
+                '<form method="post" action="/salir"><button>Cerrar sesión</button></form>'
             )
         except (URLError, OSError):
             self.responder("<p role=alert>El servidor multimedia no responde.</p>", status=503)
@@ -184,7 +206,7 @@ class Portal(BaseHTTPRequestHandler):
                         "Username": campos.get("usuario", ""), "Pw": campos.get("clave", ""),
                     })
                     if invitado(data["User"]):
-                        self.responder(status=303, token=data["AccessToken"], location="/")
+                        self.responder(status=303, token=guardar_sesion(data["AccessToken"]), location="/")
                         return
                     client.token = data["AccessToken"]
                     client.json("/Sessions/Logout", "POST")
@@ -202,6 +224,8 @@ class Portal(BaseHTTPRequestHandler):
                 self.responder(status=303, location="/")
             elif self.path == "/salir":
                 client.json("/Sessions/Logout", "POST")
+                with SESIONES_LOCK:
+                    SESIONES.pop(self.cookie_sesion(), None)
                 self.responder(status=303, token="", location="/")
             else:
                 self.responder(status=404)

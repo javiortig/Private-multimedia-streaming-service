@@ -22,7 +22,11 @@ HOST = f"http://127.0.0.1:{int(os.getenv('H6_PROWLARR_PORT', '19697'))}"
 
 def evaluar():
     """Comprueba si el puente conserva la categoría TV y el infohash de una edición."""
-    clave = ET.fromstring(_exec(COMPOSE, "prowlarr-h6", "cat", "/config/config.xml")).findtext("ApiKey")
+    def leer_clave():
+        """Recupera la clave de Prowlarr una vez creado su archivo de configuración."""
+        return ET.fromstring(_exec(COMPOSE, "prowlarr-h6", "cat", "/config/config.xml")).findtext("ApiKey")
+
+    clave = _esperar(leer_clave, "el inicio de Prowlarr", 45, (RuntimeError, ET.ParseError))
 
     def get(ruta, metodo="GET", cuerpo=None):
         """Llama a la API autenticada del contenedor Prowlarr de ensayo."""
@@ -55,19 +59,23 @@ def evaluar():
     for item in items:
         atributos = {attr.attrib["name"]: attr.attrib["value"] for attr in item.findall("{*}attr")}
         ediciones.append({"titulo": item.findtext("title"), "infohash": atributos.get("infohash"),
-                          "categoria": atributos.get("category")})
+                          "categorias": [attr.attrib["value"] for attr in item.findall("{*}attr")
+                                         if attr.attrib["name"] == "category"]})
     if not ediciones or not all(fila["infohash"] for fila in ediciones):
         raise RuntimeError("Prowlarr no devolvió ediciones con infohash para el episodio.")
     informe = {"version": version, "perfil": perfil["name"], "ediciones": ediciones,
                "apps_sincronizadas": len(get("applications"))}
-    (LOCAL / "prowlarr.json").write_text(json.dumps(informe, ensure_ascii=False, indent=2) + "\n")
-    print(json.dumps(informe, ensure_ascii=False))
+    salida = LOCAL / "prowlarr.json"
+    salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2) + "\n")
+    salida.chmod(0o600)
+    return informe
 
 
 def main():
     """Ejecuta la evaluación solo con credenciales y servicios de H6."""
     with servicios():
-        _esperar(evaluar, "la prueba Prowlarr", 45, (OSError,))
+        informe = _esperar(evaluar, "la prueba Prowlarr", 45, (OSError,))
+    print(json.dumps(informe, ensure_ascii=False))
 
 
 if __name__ == "__main__":

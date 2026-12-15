@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 import xml.etree.ElementTree as ET
 
 from h3 import sonarr
+from h3.fuente import ACTUAL
 from h4 import descargas
 from h4.solicitud import _configurar_radarr
 
@@ -30,6 +31,8 @@ def radarr():
 
 def configurar(seerr):
     """Configura los gestores y enlaza Seerr con Radarr en modo sin búsqueda."""
+    if not seerr.json("/settings/main").get("enableSpecialEpisodes"):
+        seerr.json("/settings/main", "POST", {"enableSpecialEpisodes": True})
     api, clave = descargas._esperar(radarr, "la configuración de Radarr", 45, (RuntimeError, ET.ParseError))
     descargas._esperar(lambda: api("system/status"), "Radarr H6", 45, (OSError, descargas.ErrorAPI))
     if api("config/host")["authenticationMethod"] == "none":
@@ -60,13 +63,30 @@ def conectar_sonarr():
     """Verifica que los índices de Sonarr sean interactivos y sin fuentes alternativas."""
     url, clave, api = sonarr._conectar_api(COMPOSE)
     indices = api("indexer")
-    if (len(indices) != 1 or indices[0]["name"] != sonarr.INDEXADOR
-            or indices[0]["enableAutomaticSearch"] or indices[0]["enableRss"]
-            or not indices[0]["enableInteractiveSearch"]
+    if len(indices) != 1:
+        raise RuntimeError("Sonarr debe tener solo la fuente interactiva de H6.")
+    indice = indices[0]
+    campos = {campo["name"]: campo.get("value") for campo in indice["fields"]}
+    if (indice["name"] != sonarr.INDEXADOR or indice["implementation"] != "Torznab"
+            or campos.get("baseUrl") != sonarr.FUENTE or campos.get("apiPath") != "/api"
+            or indice["enableAutomaticSearch"] or indice["enableRss"] or not indice["enableInteractiveSearch"]
             or any(fila["enableAutomaticAdd"] for fila in api("importlist"))):
         raise RuntimeError("Sonarr debe tener solo la fuente interactiva de H6.")
     perfil = next(p["id"] for p in api("qualityprofile") if p["name"] == sonarr.PERFIL)
-    return url, clave, api, perfil, indices[0]["id"]
+    return url, clave, api, perfil, indice["id"]
+
+
+def sembrar_fuente():
+    """Deja activas en la red privada solo las ediciones del perfil H6 elegido."""
+    from h3.aceptacion import sembrar
+
+    ofertas = tuple(ACTUAL.episodios)
+    if ACTUAL.extension == "mkv":
+        ofertas += ("S01E02", "S01E04")
+    if os.getenv("H3_PIONEER_COMPLETA") == "1":
+        ofertas += ("S01E05", "S01E06")
+    sembrar(ofertas)
+    return ofertas
 
 
 class Series:
@@ -86,9 +106,11 @@ class Series:
                 ficha = next((fila for fila in buscadas if fila["tvdbId"] == tvdb), None)
                 if ficha is None:
                     continue
+                titulo = ACTUAL.titulo if tvdb == ACTUAL.tvdb else ficha["title"]
+                directorio = f"{titulo.replace('/', ' ')} ({ficha['year']}) [tvdbid-{tvdb}]"
                 serie = api("series", "POST", {
                     **ficha, "rootFolderPath": sonarr.BIBLIOTECA,
-                    "path": f"{sonarr.BIBLIOTECA}/{ficha['title'].replace('/', ' ')} ({ficha['year']}) [tvdbid-{tvdb}]",
+                    "path": f"{sonarr.BIBLIOTECA}/{directorio}",
                     "qualityProfileId": perfil, "monitored": False, "seasonFolder": True,
                     "addOptions": {"monitor": "none", "searchForMissingEpisodes": False,
                                    "searchForCutoffUnmetEpisodes": False},

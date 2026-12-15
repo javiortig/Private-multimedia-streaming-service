@@ -40,6 +40,12 @@ def abrir(ruta):
             CREATE TABLE IF NOT EXISTS peliculas (
                 tmdb INTEGER PRIMARY KEY, sha TEXT NOT NULL, comando INTEGER
             );
+            CREATE TABLE IF NOT EXISTS control (
+                clave TEXT PRIMARY KEY, instante REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS descartes (
+                tmdb INTEGER NOT NULL, sha TEXT NOT NULL, PRIMARY KEY (tmdb, sha)
+            );
         """)
         yield db
 
@@ -70,10 +76,12 @@ def enlazar(db):
     pendientes = db.execute("SELECT * FROM entradas WHERE tmdb IS NULL AND anio > 0").fetchall()
     for fila in pendientes:
         clave = (fila["tipo"], fila["temporada"], fila["anio"], fila["normal"])
-        coincidencias = db.execute("""
-            SELECT tmdb FROM fichas
-            WHERE tipo = ? AND temporada = ? AND anio = ? AND alias = ?
-        """, clave).fetchall()
+        fichas = db.execute("""
+            SELECT tmdb, titulo, alias FROM fichas
+            WHERE tipo = ? AND temporada = ? AND anio = ?
+        """, clave[:3]).fetchall()
+        coincidencias = [ficha for ficha in fichas
+                         if fila["normal"] in (ficha["alias"], normalizar(ficha["titulo"]))]
         if len(coincidencias) == 1:
             db.execute("""
                 UPDATE entradas SET tmdb = ? WHERE tipo = ? AND temporada = ? AND anio = ? AND normal = ?

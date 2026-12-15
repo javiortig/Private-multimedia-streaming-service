@@ -57,6 +57,10 @@ La vía remota requiere la autorización de Javier. `python3 -m h5.remoto autori
 
 En Moonfin para Android, añade un servidor con la dirección base HTTPS del nodo Tailscale. El enlace con `/Moonfin/Web/` abre el cliente web. Para repetir la reanudación con el cliente temporal del ordenador, deja guardada una posición en *Sintel* desde el móvil y ejecuta `uv run h5/navegador.py --remoto --reanudar-sintel SEGUNDOS` con el punto guardado. La prueba exige que el vídeo arranque desde esa posición y reproduzca fotogramas.
 
+## Ensayar la adquisición H6
+
+`H6_FUENTE=pioneer-one H6_INSTANCIA=ensayo-nuevo make probar-h6` verifica la petición y la reproducción en Firefox, la importación HTTPS de *Sintel* y la adquisición BitTorrent de *Pioneer One*. Usa una instancia nueva con gestores vacíos. `make iniciar-h6`, `make servir-h6` y `make estado-h6` gestionan el laboratorio y el portal de invitados. `make fuentes-h6` mide las colecciones y `make prowlarr-h6` prueba el índice privado. Consulta los [puertos, el procedimiento Android y los resultados](docs/h6.md).
+
 ## Dirigir el desarrollo
 
 ```sh

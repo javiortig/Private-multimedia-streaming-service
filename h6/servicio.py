@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 from urllib.error import HTTPError, URLError
 
 from coordinator.integracion import coordinar
@@ -23,6 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from reproductor import LOCAL, accounts, check, session
 from solicitudes import APPROVED, GUEST_PERMISSIONS, admin_seerr
+from h3.fuente import ACTUAL
 from h3.puente import COMPLETED, episodios_de_jellyfin, progreso_activo
 
 from . import ediciones, gestores, peticiones
@@ -39,7 +41,7 @@ def servicios():
           os.getenv("COMPOSE_PROJECT_NAME") == f"multimedia-h6-{LOCAL.name}",
           "Usa scripts/laboratorio-h6 para utilizar sus bases y gestores aislados.")
     password = accounts()["admin"]
-    with session("admin", password, "h6-coordinador") as jellyfin:
+    with session("admin", password, f"h6-coordinador-{uuid.uuid4().hex}") as jellyfin:
         seerr, _ = admin_seerr(jellyfin, password)
         yield jellyfin, seerr
 
@@ -101,32 +103,41 @@ def sincronizar(seerr):
 
 
 def identificar(jellyfin, seerr, ofertas):
-    """Tramita entradas libres con correspondencia exacta y edición HTTPS revisada.
+    """Tramita entradas libres con correspondencia exacta en las fuentes H6.
 
     Compara título y año con la edición y la ficha de Seerr, comprueba los
     permisos actuales del invitado y encarga la solicitud bajo esa identidad.
     El registro libre se conserva y se enlaza cuando Seerr confirma la ficha.
     """
-    candidatos = {}
+    candidatos = {("tv", peticiones.normalizar(ACTUAL.titulo), ACTUAL.anio): {ACTUAL.tmdb}}
     for tmdb, variantes in ofertas.items():
         for fila in variantes:
             if type(fila.get("anio")) is int:
-                clave = (peticiones.normalizar(fila["titulo"]), fila["anio"])
+                clave = ("movie", peticiones.normalizar(fila["titulo"]), fila["anio"])
                 candidatos.setdefault(clave, set()).add(tmdb)
-    if not candidatos:
-        return
     with peticiones.abrir(DB) as db:
-        pendientes = db.execute("SELECT * FROM entradas WHERE tipo = 'movie' AND tmdb IS NULL").fetchall()
+        pendientes = db.execute("SELECT * FROM entradas WHERE tmdb IS NULL AND anio > 0").fetchall()
     usuarios = None
     for fila in pendientes:
-        ids = candidatos.get((fila["normal"], fila["anio"]), set())
+        tipo, temporada = fila["tipo"], fila["temporada"]
+        ids = candidatos.get((tipo, fila["normal"], fila["anio"]), set())
         if len(ids) != 1:
             continue
         tmdb, = ids
-        detalles = seerr.json(f"/movie/{tmdb}")
-        titulos = [detalles.get("title"), detalles.get("originalTitle")]
+        try:
+            detalles = seerr.json(f"/{tipo}/{tmdb}")
+        except HTTPError as error:
+            if error.code == 404:
+                continue
+            raise
+        titulos = [detalles.get(k) for k in ("title", "originalTitle", "name", "originalName")]
+        fecha = detalles.get("releaseDate") or detalles.get("firstAirDate") or ""
         if (fila["normal"] not in {peticiones.normalizar(t) for t in titulos if t}
-                or str(fila["anio"]) != (detalles.get("releaseDate") or "")[:4]):
+                or str(fila["anio"]) != fecha[:4]):
+            continue
+        if tipo == "tv" and not any(
+            t["seasonNumber"] == temporada for t in detalles.get("seasons", [])
+        ):
             continue
         if usuarios is None:
             usuarios = {user["Id"].replace("-", "").lower() for user in jellyfin.json("/Users")
@@ -144,18 +155,29 @@ def identificar(jellyfin, seerr, ofertas):
             continue
         solicitudes = [r for r in (detalles.get("mediaInfo") or {}).get("requests", [])
                        if not r["is4k"] and r["status"] in ESTADOS_ACTIVOS]
+        if tipo == "tv":
+            solicitudes = [r for r in solicitudes if any(
+                t["seasonNumber"] == temporada and t["status"] in ESTADOS_ACTIVOS for t in r["seasons"]
+            )]
         if not solicitudes:
-            registro = seerr.json("/request", "POST", {
-                "mediaId": tmdb, "mediaType": "movie", "is4k": False, "userId": remitente["id"],
-            })
+            cuerpo = {"mediaId": tmdb, "mediaType": tipo, "is4k": False, "userId": remitente["id"]}
+            if tipo == "tv":
+                cuerpo["seasons"] = [temporada]
+            try:
+                registro = seerr.json("/request", "POST", cuerpo)
+            except HTTPError as error:
+                if error.code not in (404, 409):
+                    raise
+                continue
             if registro.get("status") not in ESTADOS_ACTIVOS:
                 # Si Seerr recibió otra petición entre GET y POST la próxima
                 # reconciliación debe observar la original antes de enlazar.
                 continue
         with peticiones.abrir(DB) as db:
             db.execute("""
-                UPDATE entradas SET tmdb = ? WHERE usuario = ? AND tipo = 'movie' AND normal = ? AND anio = ?
-            """, (tmdb, fila["usuario"], fila["normal"], fila["anio"]))
+                UPDATE entradas SET tmdb = ?
+                WHERE usuario = ? AND tipo = ? AND normal = ? AND anio = ? AND temporada = ?
+            """, (tmdb, fila["usuario"], tipo, fila["normal"], fila["anio"], temporada))
 
 
 def mostrar(obra, estado, detalle=None, item=None):
@@ -174,6 +196,17 @@ def pelicula_indexada(jellyfin, tmdb):
                  any(k.lower() == "tmdb" and str(v) == str(tmdb) for k, v in fila["ProviderIds"].items())), None)
 
 
+def escanear(jellyfin):
+    """Solicita una lectura de biblioteca, como máximo una vez cada 20 segundos."""
+    with peticiones.abrir(DB) as db:
+        marca = db.execute("SELECT instante FROM control WHERE clave = 'escaneo'").fetchone()
+        ahora = time.time()
+        if marca and ahora - marca["instante"] < 20:
+            return
+        jellyfin.json("/Library/Refresh", "POST")
+        db.execute("INSERT OR REPLACE INTO control VALUES ('escaneo', ?)", (ahora,))
+
+
 def pelicula(jellyfin, api, obra, movie, ofertas):
     """Reutiliza la película importada o descarga y ordena una edición HTTPS por identidad."""
     tmdb = obra[1]
@@ -183,23 +216,30 @@ def pelicula(jellyfin, api, obra, movie, ofertas):
         return
     if movie and movie["hasFile"]:
         mostrar(obra, "cola", "Jellyfin está incorporando el archivo.")
-        return
-    if not ofertas:
-        mostrar(obra, "edicion")
-        return
-    if movie is None:
-        mostrar(obra, "cola", "Radarr está incorporando la ficha.")
+        escanear(jellyfin)
         return
     with peticiones.abrir(DB) as db:
         anterior = db.execute("SELECT * FROM peliculas WHERE tmdb = ?", (tmdb,)).fetchone()
-    edicion = next((fila for fila in ofertas if anterior and fila["sha256"] == anterior["sha"]), ofertas[0])
-    comando = anterior["comando"] if anterior and anterior["sha"] == edicion["sha256"] else None
-    if comando:
-        estado = api(f"command/{comando}")["status"]
-        if estado in ("queued", "started"):
-            mostrar(obra, "cola", "Radarr está importando la edición.")
-            return
-        mostrar(obra, "edicion", "Radarr terminó el intento sin incorporar un archivo.")
+        if anterior and anterior["comando"]:
+            try:
+                estado = api(f"command/{anterior['comando']}")["status"]
+            except gestores.descargas.ErrorAPI as error:
+                if error.codigo != 404:
+                    raise
+                estado = "eliminado"
+            if estado in ("queued", "started"):
+                mostrar(obra, "cola", "Radarr está importando la edición.")
+                return
+            db.execute("INSERT OR IGNORE INTO descartes VALUES (?, ?)", (tmdb, anterior["sha"]))
+            db.execute("DELETE FROM peliculas WHERE tmdb = ?", (tmdb,))
+        descartes = {fila["sha"] for fila in db.execute("SELECT sha FROM descartes WHERE tmdb = ?", (tmdb,))}
+    edicion = next((fila for fila in ofertas if fila["sha256"] not in descartes), None)
+    if edicion is None:
+        detalle = "Las ediciones anteriores no se pudieron importar." if descartes else None
+        mostrar(obra, "edicion", detalle)
+        return
+    if movie is None:
+        mostrar(obra, "cola", "Radarr está incorporando la ficha.")
         return
     mostrar(obra, "cola", "Descarga HTTPS e importación en Radarr.")
     with peticiones.abrir(DB) as db:
@@ -225,7 +265,9 @@ def temporadas(jellyfin, ids):
     pendientes = cola | set(resultado["uncertain"]) | {
         episodio for orden in resultado["orders"] for episodio in orden["episode_ids"]
     }
-    disponibles = {ids[0]: item for item, ids in biblioteca.items()}
+    disponibles = {posicion[0]: item for item, posicion in biblioteca.items()}
+    if any(fila["has_file"] and fila["id"] not in disponibles for fila in catalogo):
+        escanear(jellyfin)
     for obra, tvdb in ids.items():
         episodios = sorted(
             (fila for fila in catalogo if (fila["series"], fila["season"]) == (tvdb, obra[2]) and fila["aired"]),
@@ -269,10 +311,12 @@ def bucle():
     while True:
         try:
             with servicios() as (jellyfin, seerr):
-                paso(jellyfin, seerr)
+                while True:
+                    paso(jellyfin, seerr)
+                    time.sleep(4)
         except (RuntimeError, ValueError, OSError, URLError) as error:
             print(f"H6: {error}", file=sys.stderr, flush=True)
-        time.sleep(4)
+            time.sleep(4)
 
 
 def main():
@@ -287,6 +331,7 @@ def main():
         with servicios() as (jellyfin, seerr):
             if args.accion == "configurar":
                 gestores.configurar(seerr)
+                gestores.sembrar_fuente()
             else:
                 print(json.dumps(paso(jellyfin, seerr), ensure_ascii=False))
 
