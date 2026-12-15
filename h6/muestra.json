@@ -1,0 +1,122 @@
+[
+  {
+    "coleccion": "Feature Films",
+    "id": "Sita_Sings_the_Blues",
+    "obra": "Sita Sings the Blues (2008)",
+    "tmdb": 20529,
+    "archivo": "Sita_Sings_the_Blues_1080p.mp4",
+    "permiso": "CC0 en cuanto a los derechos de Nina Paley. La autora enlaza esta distribución.",
+    "referencia": "https://www.sitasingstheblues.com/watch.html",
+    "credito": "Nina Paley",
+    "pistas": {
+      "video": "H.264 1920×1080",
+      "audio": "AAC estéreo inglés",
+      "datos_auxiliares": 2
+    }
+  },
+  {
+    "coleccion": "Feature Films",
+    "id": "Sita1080pFLAC",
+    "obra": "Sita Sings the Blues (2008)",
+    "tmdb": 20529,
+    "archivo": "Sita1080FLAC.mkv",
+    "observacion": "Edición de tercero con audio y subtítulos que requieren revisión."
+  },
+  {
+    "coleccion": "Feature Films",
+    "id": "silent-excursion-dans-la-lune-aka-a-trip-to-the-moon",
+    "obra": "Le Voyage dans la Lune (1902)",
+    "tmdb": 775,
+    "observacion": "La fecha declarada en esta ficha discrepa de la obra. Auditar restauración y audio."
+  },
+  {
+    "coleccion": "Feature Films",
+    "id": "ATripToTheMoon20Fps",
+    "obra": "Le Voyage dans la Lune (1902)",
+    "tmdb": 775,
+    "observacion": "Variante editada. Falta confirmar derechos y crédito de la edición."
+  },
+  {
+    "coleccion": "Feature Films",
+    "id": "silent-the-great-train-robbery",
+    "obra": "The Great Train Robbery (1903)",
+    "tmdb": 5698,
+    "observacion": "Obra original muda. Falta cotejar la copia y posible acompañamiento."
+  },
+  {
+    "coleccion": "Feature Films",
+    "id": "night-of-the-living-dead-1968-doblada-al-espanol",
+    "obra": "Night of the Living Dead (1968)",
+    "tmdb": 10331,
+    "observacion": "La declaración sobre el original no acredita el doblaje español."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "Dragnet-TheBigDeal",
+    "obra": "Dragnet (1951)",
+    "referencia": "https://www.thetvdb.com/series/dragnet-1951",
+    "observacion": "Edición y numeración por confirmar."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "Dragnet-TheBigDeal1956",
+    "obra": "Dragnet (1951)",
+    "referencia": "https://www.thetvdb.com/series/dragnet-1951",
+    "observacion": "Mismo episodio y serie que el registro anterior."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "DragnetS01E05TheBigCast",
+    "obra": "Dragnet (1951)",
+    "temporada": 1,
+    "episodio": 5,
+    "referencia": "https://www.thetvdb.com/series/dragnet-1951",
+    "observacion": "Numeración declarada por quien subió la copia. Permiso pendiente."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "01-assignment-underwater-1",
+    "obra": "Assignment: Underwater (1960)",
+    "referencia": "https://www.thetvdb.com/series/assignment-underwater/seasons/official/1",
+    "observacion": "Existe catálogo de episodios. Correspondencia y permiso por edición pendientes."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "1949NBC-Howdy_Doody_Uploaded-By-Jeice_The_Cuddly_Warrior",
+    "obra": "Howdy Doody (1947)",
+    "observacion": "El año de emisión no distingue el episodio. Permiso pendiente."
+  },
+  {
+    "coleccion": "Classic TV",
+    "id": "1950EpisodeOfhowdyDoody-VisitingClown",
+    "obra": "Howdy Doody (1947)",
+    "observacion": "Falta acreditar permiso y posición."
+  },
+  {
+    "coleccion": "National Screening Room",
+    "id": "00694220",
+    "obra": "The Great Train Robbery (1903)",
+    "tmdb": 5698,
+    "referencia": "https://www.loc.gov/item/00694220/",
+    "credito": "Edwin S. Porter, Edison Manufacturing Company y Library of Congress",
+    "observacion": "LCCN 00694220, identificador digital ntscrm.00000765. El acceso desde este servidor devolvió HTTP 403."
+  },
+  {
+    "coleccion": "National Screening Room",
+    "id": "00694408",
+    "obra": "A Trip Down Market Street Before the Fire (1906)",
+    "referencia": "https://www.loc.gov/item/00694408",
+    "permiso": "Dominio público declarado por Library of Congress para su colección de San Francisco",
+    "credito": "Miles Brothers. Library of Congress, Motion Picture, Broadcasting, and Recorded Sound Division",
+    "observacion": "LCCN 00694408, ntscrm.00015143. El acceso desde este servidor devolvió HTTP 403."
+  },
+  {
+    "coleccion": "National Screening Room",
+    "id": "2001642615",
+    "obra": "A Better America (LCCN 2001642615)",
+    "referencia": "https://citizen-dj.labs.loc.gov/loc-national-screening-room/use/",
+    "permiso": "Dominio público declarado para la selección del Gobierno estadounidense de Citizen DJ",
+    "credito": "Library of Congress",
+    "observacion": "Citizen DJ distribuye muestras de audio. La película completa exige localizar el archivo de la ficha original."
+  }
+]

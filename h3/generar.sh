@@ -1,7 +1,7 @@
 #!/bin/sh
 # Genera los episodios sintéticos de H3 y prepara las rutas para Sonarr.
 # Recibe los volúmenes /data y /fixture en la imagen de Jellyfin con FFmpeg.
-# Deja E2 y E4 en la biblioteca, y seis candidatos de torrent en /fixture.
+# Deja E2 y E4 en la biblioteca salvo con H3_SIN_EPISODIOS_PREVIOS=1.
 
 set -eu
 umask 022
@@ -24,7 +24,11 @@ if [ ! -s "$video" ]; then
     mv "$temp" "$video"
 fi
 
-for episode in S01E01 S01E03 S01E03E04 S01E05 S01E06 S02E01; do
+ediciones='S01E01 S01E03 S01E03E04 S01E05 S01E06 S02E01'
+if [ "${H3_SIN_EPISODIOS_PREVIOS:-0}" = 1 ]; then
+    ediciones="$ediciones S01E02 S01E04"
+fi
+for episode in $ediciones; do
     target="/fixture/The.Office.US.$episode.1080p.WEB-DL.AAC2.0.H264-H3.mkv"
     if [ ! -s "$target" ]; then
         ln "$video" "$target"
@@ -34,6 +38,7 @@ done
 cat > "$series/tvshow.nfo" <<'NFO'
 <tvshow><title>The Office</title><year>2005</year><tvdbid>73244</tvdbid><tmdbid>2316</tmdbid><plot>Serie de ensayo sintética del laboratorio H3.</plot></tvshow>
 NFO
+if [ "${H3_SIN_EPISODIOS_PREVIOS:-0}" = 1 ]; then exit 0; fi
 for number in 2 4; do
     name="$season/The Office (2005) - S01E0$number"
     if [ ! -s "$name.mkv" ]; then

@@ -4,6 +4,8 @@
 
 .PHONY: iniciar probar navegador peticion-web peticion-serie precarga simular probar-coordinador probar-h3 estado-h3 parar-h3 coordinar-h3 probar-h4 estado-h4 parar-h4 probar-h5 probar-h5-pelicula probar-h5-serie coordinar-h5 comprobar-docs estado parar modelo orquestar relevo
 
+.PHONY: iniciar-h6 probar-h6 estado-h6 servir-h6 parar-h6 fuentes-h6 prowlarr-h6
+
 H5_ENSAYO ?= ensayo
 
 iniciar:
@@ -69,6 +71,27 @@ probar-h5-serie: comprobar-docs
 
 coordinar-h5:
 	PYTHONUNBUFFERED=1 H3_SERIE=pioneer-one H3_INSTANCIA=h5-pioneer H3_JELLYFIN_PORT=19196 H3_SEERR_PORT=19155 H3_SONARR_PORT=19189 ./scripts/laboratorio-h3 seguir
+
+iniciar-h6:
+	./scripts/laboratorio-h6 iniciar
+
+probar-h6: comprobar-docs iniciar-h6
+	./scripts/laboratorio-h6 probar
+
+estado-h6:
+	./scripts/laboratorio-h6 estado
+
+servir-h6:
+	./scripts/laboratorio-h6 servir
+
+parar-h6:
+	./scripts/laboratorio-h6 parar
+
+fuentes-h6:
+	python3 -m h6.auditoria
+
+prowlarr-h6:
+	./scripts/laboratorio-h6 prowlarr
 
 comprobar-docs:
 	python3 scripts/comprobar-docs.py

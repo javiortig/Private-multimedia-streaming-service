@@ -1,0 +1,45 @@
+# Aísla las entradas HTTPS y los medios sintéticos de H6. El lanzador combina
+# este archivo con Compose base, H3, H4 y, para Pioneer One, la fuente H5.
+services:
+  jellyfin:
+    environment:
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+  preparar-fuente-h3:
+    environment:
+      H3_SIN_EPISODIOS_PREVIOS: "1"
+  fuente-h3:
+    environment:
+      H3_SIN_EPISODIOS_PREVIOS: "1"
+  radarr-h4:
+    volumes:
+      - ${MULTIMEDIA_LOCAL:?Falta el estado de H6}/entrada:/entrada
+
+  prowlarr-h6:
+    profiles: [evaluar-prowlarr]
+    image: lscr.io/linuxserver/prowlarr@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    ports:
+      - "127.0.0.1:${H6_PROWLARR_PORT:-19697}:9696"
+    volumes:
+      - prowlarr-h6:/config
+    networks: [default, transferencia-h3]
+
+volumes:
+  prowlarr-h6:
+
+# Subredes pequeñas para equipos que ya consumieron los pools de Docker.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${H6_RED_APP:-10.186.96.0/28}
+  transferencia-h3:
+    ipam:
+      config:
+        - subnet: ${H6_RED_TV:-10.186.96.16/28}
+  transferencia-h4:
+    ipam:
+      config:
+        - subnet: ${H6_RED_CINE:-10.186.96.32/28}

@@ -102,6 +102,7 @@ class Sonarr:
     quality_profile_id: int
     series_id: int
     indexer_id: int
+    tvdb_id: int = TVDB_ID
 
     def api(self, ruta, metodo="GET", cuerpo=None, *, consulta=None):
         """Consulta la API v3 local y devuelve su respuesta JSON."""
@@ -114,7 +115,7 @@ class Sonarr:
         return [
             {
                 "id": fila["id"],
-                "series": TVDB_ID,
+                "series": self.tvdb_id,
                 "tvdb_id": fila["tvdbId"],
                 "season": fila["seasonNumber"],
                 "number": fila["episodeNumber"],
@@ -184,6 +185,7 @@ class Sonarr:
                     "id": f"{self.indexer_id}:{guid}", "guid": guid,
                     "indexer_id": self.indexer_id, "info_hash": info_hash,
                     "episode_ids": episode_ids, "title": datos["title"], "buscado": episode_id,
+                    "bytes": datos.get("size", 0),
                 })
         return ediciones
 
@@ -344,12 +346,13 @@ def conectar(compose=("docker", "compose")):
     return Sonarr(url, clave, BIBLIOTECA, serie["qualityProfileId"], serie["id"], indice["id"])
 
 
-def configurar(compose=("docker", "compose")):
+def configurar(compose=("docker", "compose"), *, registrar_serie=True):
     """Prepara qBittorrent y Sonarr H3 y devuelve el adaptador autenticado.
 
     El prefijo Compose apunta al proyecto del laboratorio ya iniciado.
     La configuración desactiva RSS, búsquedas automáticas y reintentos de
-    descargas fallidas y espera a que Sonarr escanee la biblioteca.
+    descargas fallidas. Sin registrar_serie devuelve URL, clave, perfil e
+    índice. Con el valor predeterminado da de alta y escanea la serie H3.
     """
     compose = tuple(compose)
     url, clave, api = _conectar_api(compose)
@@ -375,6 +378,8 @@ def configurar(compose=("docker", "compose")):
         raise RuntimeError(f"Sonarr no tiene el perfil {PERFIL} del laboratorio H3.")
     indexador = _configurar_proveedores(api, _configurar_descarga(compose))
     _preparar_calidad(api)
+    if not registrar_serie:
+        return url, clave, perfil, indexador
     serie = _preparar_serie(api, perfil)
     sonarr = Sonarr(url, clave, BIBLIOTECA, perfil, serie, indexador)
     _esperar(sonarr.catalogo, "el catálogo de Sonarr", 45, (ErrorAPI, OSError))

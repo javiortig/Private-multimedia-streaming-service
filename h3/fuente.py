@@ -162,8 +162,13 @@ class Fuente(BaseHTTPRequestHandler):
 
 def main():
     """Carga las ediciones de muestra y abre el servidor interno hasta su parada."""
+    episodios_publicados = dict(EPISODIOS)
+    if ACTUAL is SERIES["pioneer-one"] and os.getenv("H3_PIONEER_COMPLETA") == "1":
+        episodios_publicados.update({"S01E05": (1, (5,)), "S01E06": (1, (6,))})
+    if ACTUAL is SERIES["muestra"] and os.getenv("H3_SIN_EPISODIOS_PREVIOS") == "1":
+        episodios_publicados.update({"S01E02": (1, (2,)), "S01E04": (1, (4,))})
     ofertas = {}
-    for key, (temporada, episodios) in EPISODIOS.items():
+    for key, (temporada, episodios) in episodios_publicados.items():
         titulo = f"{ACTUAL.prefijo}.{key}.{ACTUAL.sufijo}"
         archivo = Path("/fixture", f"{titulo}.{ACTUAL.extension}")
         edicion = Edicion.cargar(archivo, f"{ORIGEN}/announce/{key}")

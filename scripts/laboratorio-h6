@@ -1,0 +1,55 @@
+#!/bin/sh
+# Arranca, consulta o detiene el laboratorio H6. Usa .local/h6/H6_INSTANCIA y
+# publica solo en loopback. H6_FUENTE=pioneer-one usa el archivo verificado de H5.
+
+set -eu
+cd "$(dirname "$0")/.."
+instancia="${H6_INSTANCIA:-aceptacion}"
+case "$instancia" in
+    *[!a-z0-9-]*|[-]*) printf '%s\n' 'Nombre de instancia H6 inválido.' >&2; exit 2 ;;
+esac
+export COMPOSE_PROJECT_NAME="multimedia-h6-$instancia"
+export COMPOSE_FILE="$PWD/compose.yaml:$PWD/compose.h3.yaml:$PWD/compose.h4.yaml:$PWD/compose.h6.yaml"
+export MULTIMEDIA_LOCAL="$PWD/.local/h6/$instancia"
+export JELLYFIN_PORT="${H6_JELLYFIN_PORT:-19696}"
+export SEERR_PORT="${H6_SEERR_PORT:-19655}"
+export H3_SONARR_PORT="${H6_SONARR_PORT:-19689}"
+export H4_RADARR_PORT="${H6_RADARR_PORT:-19678}"
+export H6_PORT="${H6_PORT:-19680}"
+
+case "${H6_FUENTE:-sintetica}" in
+    sintetica) export H3_SERIE=muestra ;;
+    pioneer-one)
+        export H3_SERIE=pioneer-one H3_PIONEER_COMPLETA=1
+        export H5_PIONEER_ORIGEN="$PWD/.local/h6/catalogo"
+        export COMPOSE_FILE="$COMPOSE_FILE:$PWD/compose.h5.serie.yaml"
+        ;;
+    *) printf '%s\n' 'Fuente de series H6 desconocida.' >&2; exit 2 ;;
+esac
+
+case "${1:-}" in
+    iniciar)
+        install -d -m 700 "$MULTIMEDIA_LOCAL"
+        mkdir -p "$MULTIMEDIA_LOCAL/entrada"
+        if [ "$H3_SERIE" = pioneer-one ]; then
+            python3 -m h6.pioneer
+        fi
+        python3 scripts/reproductor.py iniciar
+        docker compose up -d seerr radarr-h4 sonarr-h3 semilla-h3 descarga-h3
+        python3 scripts/solicitudes.py iniciar
+        python3 -m h6.servicio configurar
+        ;;
+    servir|paso|probar)
+        accion="$1"
+        shift
+        if [ "$accion" = probar ]; then exec uv run --with playwright==1.66.0 -m h6.aceptacion "$@"; fi
+        exec python3 -m h6.servicio "$accion" "$@"
+        ;;
+    prowlarr)
+        docker compose up -d prowlarr-h6
+        exec python3 -m h6.prowlarr
+        ;;
+    estado) exec docker compose ps --all ;;
+    parar) exec docker compose stop ;;
+    *) printf '%s\n' 'Uso: scripts/laboratorio-h6 {iniciar|servir|paso|probar|prowlarr|estado|parar}' >&2; exit 2 ;;
+esac

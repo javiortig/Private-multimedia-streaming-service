@@ -26,12 +26,13 @@ COMPLETED = 5
 AVAILABLE = 5
 
 
-def _configurar_radarr(seerr, config):
+def _configurar_radarr(seerr, config, *, prevent_search=False):
     """Prueba desde Seerr la conexión interna a Radarr y devuelve su ID.
 
     Configura como gestor por defecto el Radarr aislado con la carpeta y
     el perfil preparados en `config`. Reutiliza o actualiza la entrada de
     H4 y rechaza otros gestores para evitar redirigir una petición.
+    prevent_search registra la película en Radarr sin lanzar una búsqueda.
     """
     path = "/settings/radarr"
     servers = seerr.json(path)
@@ -45,7 +46,7 @@ def _configurar_radarr(seerr, config):
         "activeProfileId": config.quality_profile_id, "activeDirectory": config.root_folder,
         "minimumAvailability": "released", "isDefault": True, "is4k": False,
         "tags": [], "tagRequests": False, "overrideRule": [], "syncEnabled": False,
-        "preventSearch": False,
+        "preventSearch": prevent_search,
     }
     tested = seerr.json(path + "/test", "POST", settings)
     profile = next((p for p in tested["profiles"] if p["id"] == config.quality_profile_id), None)

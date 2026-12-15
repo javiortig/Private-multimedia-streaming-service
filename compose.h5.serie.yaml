@@ -1,9 +1,12 @@
 # Publica los cuatro episodios aprobados de Pioneer One en el índice privado.
 # El origen HTTP se prepara fuera del contenedor. Los pares solo usan
-# la red interna de H3 y Sonarr conserva su ruta de importación.
+# la red interna de H3 y Sonarr conserva su ruta de importación. H6 puede
+# pedir la temporada completa con H3_PIONEER_COMPLETA=1.
 
 services:
   preparar-fuente-h3:
+    environment:
+      H3_PIONEER_COMPLETA: ${H3_PIONEER_COMPLETA:-0}
     entrypoint:
       - /bin/sh
       - -ec
@@ -11,7 +14,9 @@ services:
         serie='/data/biblioteca/series/Pioneer One (2010) [tvdbid-170551]'
         mkdir -p "$$serie" /data/torrents
         chown 1000:1000 /data/biblioteca/series "$$serie" /data/torrents /fixture
-        for numero in 1 2 3 4; do
+        numeros='1 2 3 4'
+        if [ "$${H3_PIONEER_COMPLETA:-0}" = 1 ]; then numeros='1 2 3 4 5 6'; fi
+        for numero in $$numeros; do
           destino="/fixture/Pioneer.One.S01E0$$numero.720p.WEB-DL.AAC2.0.H264-H5.mp4"
           if [ ! -s "$$destino" ]; then
             cp "/entrada/E$$numero.mp4" "$$destino.tmp"
@@ -27,3 +32,4 @@ services:
   fuente-h3:
     environment:
       H3_SERIE: pioneer-one
+      H3_PIONEER_COMPLETA: ${H3_PIONEER_COMPLETA:-0}

@@ -1,0 +1,21 @@
+[
+  {
+    "habilitada": true,
+    "id": "blender-sintel-2010-mkv",
+    "tmdb": 45745,
+    "titulo": "Sintel",
+    "anio": 2010,
+    "archivo": "Sintel.2010.1080p.WEB-DL.AC3.H264.mkv",
+    "url": "https://download.blender.org/demo/movies/Sintel.2010.1080p.mkv",
+    "procedencia": "https://durian.blender.org/download/",
+    "permiso": "CC BY 3.0 https://creativecommons.org/licenses/by/3.0/",
+    "atribucion": "Sintel, Blender Foundation y Durian Open Movie Team",
+    "bytes": 1172428172,
+    "sha256": "fae11ed41b2c99dfbeabce7ea5458446e21e7b840a982f510f2341919c3d9920",
+    "pistas": {
+      "video": "H.264 1920×818",
+      "audio": "AC-3 5.1 inglés",
+      "subtitulos": "SubRip alemán, inglés, español, francés, italiano, neerlandés, polaco, portugués, ruso y vietnamita"
+    }
+  }
+]
