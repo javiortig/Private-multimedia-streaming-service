@@ -10,7 +10,18 @@
 | H3 · Ventana de tres episodios | Solicitudes, coordinación, Sonarr e integrador | Aceptado en laboratorio | Seerr autoaprobó T1. Sonarr importó E1, E3 y E6, conservó E5 en cola y el reinicio reconcilió E3 sin duplicar la orden. `make probar-h3`. [Resultados y límites](precarga.md#aceptación-con-servicios-reales). |
 | H4 · Adquisición e importación | Fuente, descargas, solicitudes e integrador | Aceptado en laboratorio | La petición nueva de Ana se autoaprobó y terminó disponible. qBittorrent transfirió 20.106.313 bytes. Radarr importó con enlace duro y Jellyfin sirvió el vídeo con las pistas seleccionables. [Prueba y evidencia](adquisicion.md#aceptación-de-la-autoaprobación). |
 | H5 · Piloto remoto | Integrador y Javier, tras H1–H4 | Cerrado el 15 de diciembre de 2026 con el ensayo privado validado | Restauración, adquisición, reanudación entre móvil y ordenador y revocación por Tailscale verificadas. Javier mantiene el ensayo limitado a sus dos dispositivos. [Pruebas de H5](#ejecución-de-h5). |
-| H6 · Adquisición de contenido | Integrador, implementación y revisión | Aceptación de escritorio completada, pendiente Android | Firefox verificó el flujo de dos invitados, *Sintel* por HTTPS y T1 de *Pioneer One* por BitTorrent. [Informe](h6.md). |
+| H6 · Adquisición de contenido | Integrador, implementación y revisión | Aceptado el 16 de diciembre de 2026 | Firefox verificó el flujo de dos invitados, *Sintel* por HTTPS y T1 de *Pioneer One* por BitTorrent. Moonfin nativo en Android reprodujo ambas obras y pidió una con ficha, y el navegador del móvil registró otra sin ficha. [Informe](h6.md). |
+| H7 · Adquisición en el servicio privado | Integrador, implementación y revisión | Elegido por Javier el 15 de diciembre de 2026, pendiente de abrir | Llevar el portal, el coordinador y el inventario de ediciones de H6 al servicio privado de H5. [Propuesta](#h7--adquisición-en-el-servicio-privado). |
+
+## H7 · Adquisición en el servicio privado
+
+Javier eligió este hito el 15 de diciembre de 2026, al cerrar H6. **Objetivo.** Desde los dos dispositivos autorizados, por HTTPS en Tailscale, Ana y Luis piden obras con ficha en Moonfin, registran títulos sin ficha en el portal y consultan el motivo de espera. Lo que tenga una edición habilitada por Javier se adquiere, se importa y se reproduce en Moonfin. El servicio conserva las cuentas, peticiones y progresos de H5.
+
+**Punto de partida.** El servicio de H5 no es una única instalación. La serie vive en `multimedia-h3-h5-pioneer`, la película en `multimedia-h4-h5-sintel` y la entrada remota en `multimedia-h5-remoto`, cuyo Caddy solo publica Jellyfin para los dos pares de Tailscale. El 16 de diciembre solo Jellyfin y Seerr seguían activos en las dos primeras, y el coordinador de H5 se lanza a mano con `make coordinar-h5`. El portal y el coordinador de H6 forman un solo proceso, `python3 -m h6.servicio servir`, que hoy exige una instancia `multimedia-h6-*` y solo acepta hosts de loopback. La restauración de H5 copia el estado de series y de Jellyfin, pero no el de Radarr, Tailscale ni Caddy.
+
+**Decisiones de Javier.** Qué ediciones se habilitan en el servicio: *Sintel* y T1 de *Pioneer One* están verificadas, *Sita Sings the Blues* requiere revisar sus pistas de terceros y las de Feature Films se verifican una a una. Cómo se llega al portal, con la recomendación de una ruta del mismo Caddy limitada a los dos dispositivos. Cuándo se sustituye el servicio vivo por la instalación unificada y qué instancias de laboratorio antiguas se detienen.
+
+**Primer encargo.** Unificar el servicio en una instancia de ensayo restaurada desde H5, sin tocar el servicio vivo. [Encargo, aceptación y prompt](relevo.md#primer-encargo-técnico-pendiente).
 
 ## H6 · Adquisición de contenido
 
@@ -45,7 +56,18 @@ El laboratorio de revisión empezó con Radarr y Sonarr vacíos. Ana pidió *Sin
 
 El reinicio de Sonarr y del qBittorrent de descarga conservó E1 y sus primeros 131.068 bytes observados. Un proceso nuevo del coordinador emitió cero órdenes para E1. Al 9 % no hubo nuevas capturas y al 10 % se pidieron E2–E4. Después se completaron E5 y E6. Los seis archivos importados compartían dispositivo, inodo y SHA-256 con los torrents y tenían dos enlaces. Se comprobó el rechazo de una edición que consumiría todo el espacio libre. El avance al 9 % y al 10 % se inyectó en la API de Jellyfin para observar el umbral exacto. Los servicios, transferencias e importaciones fueron reales. La reproducción en Firefox se comprobó aparte.
 
-La recomendación es incorporar por HTTPS ediciones verificadas de Feature Films. La muestra produjo 1 título útil de 4. Classic TV produjo 0 de 3 y la National Screening Room quedó sin cobertura verificada tras HTTP 403 para las tres fichas. Prowlarr recuperó S01E01 a través del índice Torznab privado. La habilitación de fuentes en el servicio de Javier sigue pendiente de su decisión. Sigue pendiente la prueba de Moonfin nativo en el móvil de Javier. Los resultados, las fuentes y el comando reproducible están en el [informe de H6](h6.md).
+La recomendación es incorporar por HTTPS ediciones verificadas de Feature Films. La muestra produjo 1 título útil de 4. Classic TV produjo 0 de 3 y la National Screening Room quedó sin cobertura verificada tras HTTP 403 para las tres fichas. Prowlarr recuperó S01E01 a través del índice Torznab privado. La habilitación de fuentes en el servicio de Javier sigue pendiente de su decisión. Los resultados, las fuentes y el comando reproducible están en el [informe de H6](h6.md).
+
+### Prueba en Android y cierre · 15 y 16 de diciembre de 2026
+
+El 15 de diciembre Javier completó en su móvil la prueba de Moonfin nativo con la cuenta de Ana. Reprodujo *Sintel* y *Pioneer One*, pidió una obra con ficha que Seerr autoaprobó y que quedó esperando edición, consultó el portal y registró un título sin ficha que quedó en espera de identificación. Las comprobaciones se hicieron sobre Jellyfin, Seerr y la base del portal. El estado «Solicitado» en Moonfin consta por confirmación de Javier. [Resultado](h6.md#prueba-nativa-en-android). El chat de coordinación que dirigió la prueba se borró antes del cierre. Un chat nuevo retomó H6 con su relevo, contrastó Git y la evidencia y cerró el hito el 16 de diciembre.
+
+| De → a | Encargo y criterio de aceptación | Devolución al integrador |
+| --- | --- | --- |
+| Integrador → revisor | Contrastar en solo lectura la evidencia de Android con los criterios de H6 y del relevo, valorar las incidencias y recomendar el cierre o qué repetir. | Criterios cumplidos con observaciones del servidor, salvo «Solicitado» en Moonfin, confirmado por Javier, y la retirada de las redirecciones, observada por el integrador. El registro sin ficha que no se guardó se atribuye a la temporada rellena con el tipo Película. Propone mejorar los avisos del portal sin bloquear el cierre. Recomendó aceptar H6. `make comprobar-docs` pasó. |
+| Integrador → lector | Resumir el despliegue del servicio H5 y las piezas de H6 que H7 debe trasladar, con sus límites. | El servicio H5 son tres proyectos Compose lanzados a mano, Caddy solo publica Jellyfin y el proceso de H6 exige su propia instancia y hosts de loopback. Sirvió de base para el [primer encargo de H7](relevo.md#primer-encargo-técnico-pendiente). |
+
+**Decisión de Javier.** Eligió la opción recomendada para el siguiente hito: llevar la adquisición a su servicio privado, antes que subtítulos y disco o abrir el piloto a más invitados. Convierte H6 en algo utilizable en el piloto, y la decisión sobre las fuentes ya estaba pendiente.
 
 ## Preparación de H5 · 14 de diciembre de 2026
 
